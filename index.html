@@ -81,7 +81,7 @@ input[type=range]{width:100%}
   <p class="hint" id="detInfo"></p>
   <div class="row">
     <label><input type="checkbox" id="showDet" checked> Mostrar</label>
-    <label><input type="checkbox" id="onlyWater" checked> Solo dentro del embalse lleno</label>
+    <label><input type="checkbox" id="onlyWater" checked> Solo embalse lleno y orillas</label>
   </div>
   <div class="row">
     <label><input type="checkbox" id="onlyVer"> Solo verificadas ✔</label>
@@ -89,6 +89,10 @@ input[type=range]{width:100%}
   </div>
   <div class="row">
     <label><input type="checkbox" id="showShore" checked> Contorno del embalse lleno (121 m)</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="showRocks" checked> 🪨 Piedras y rocas</label>
+    <label><input type="checkbox" id="showCliffs" checked> Cortados de la orilla</label>
   </div>
   <div class="row"><span class="hint" style="flex:1">Confianza mínima: <b id="confV"></b></span></div>
   <input id="conf" type="range" min="0" max="100" value="30">
@@ -259,7 +263,7 @@ map.on('move zoom resize', applyMode); applyMode();
 // ---------- Utilidades ----------
 const TIPOS = {CASA:['🏠','Casa / masía'],NAVE:['🏚','Nave'],CORRAL:['🐑','Corral / paridera'],IGL:['⛪','Iglesia / ermita'],PTE:['🌉','Puente'],
   PRESA:['🚧','Presa / azud'],MURO:['🧱','Muro / bancal'],POZO:['💧','Pozo / noria'],ERA:['⭕','Era'],MOLINO:['⚙️','Molino'],RUINA:['🏛','Ruina'],
-  ESTACION:['🚉','Estación'],ARB:['🌳','Arboleda'],OTRO:['❗','Otro']};
+  ESTACION:['🚉','Estación'],ARB:['🌳','Arboleda'],ROCA:['🪨','Piedra / roca'],AFLORAMIENTO:['⛰️','Afloramiento rocoso'],MAJANO:['🪨','Montón de piedras'],OTRO:['❗','Otro']};
 const LINEAS = {CAMINO:['#ffcc00','Camino'],CARRETERA:['#ff7a00','Carretera'],TREN:['#ff3b3b','Vía de tren'],ACEQUIA:['#36c5ff','Acequia']};
 const ico = t => (TIPOS[t]||TIPOS.OTRO)[0], nom = t => (TIPOS[t]||TIPOS.OTRO)[1];
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -276,6 +280,15 @@ const types = [...new Set(DET.puntos.map(p=>p.tipo))].sort();
 types.forEach(t=>detType.insertAdjacentHTML('beforeend',`<option value="${t}">${ico(t)} ${nom(t)} (${DET.puntos.filter(p=>p.tipo===t).length})</option>`));
 document.getElementById('detInfo').textContent = `${DET.puntos.filter(p=>p.bajo_agua).length} estructuras de 1956 dentro del embalse lleno (${DET.puntos.filter(p=>p.bajo_agua&&p.verificado).length} verificadas ✔, el resto con ?). ${DET.lineas.length} tramos de caminos sumergidos.`;
 // contorno del embalse lleno
+const ROCAS = new Set(['ROCA','AFLORAMIENTO','MAJANO']);
+const showRocks = document.getElementById('showRocks'); showRocks.checked = store.get('cxRocks', true);
+showRocks.onchange = ()=>{ store.set('cxRocks', showRocks.checked); renderDet(); };
+// cortados (pendiente ≥45° junto a la orilla, calculado con el MDT05 del IGN)
+const cliffs = L.layerGroup();
+(META.cortados||[]).forEach(l=>L.polyline(l,{color:'#ff5a1f',weight:4,opacity:.9,lineCap:'round'}).bindTooltip('Cortado / pared de roca en la orilla (pendiente ≥45°)').addTo(cliffs));
+const showCliffs = document.getElementById('showCliffs'); showCliffs.checked = store.get('cxCliffs', true);
+const updCliffs = ()=>{ store.set('cxCliffs', showCliffs.checked); showCliffs.checked ? cliffs.addTo(map) : map.removeLayer(cliffs); };
+showCliffs.onchange = updCliffs; updCliffs();
 const shore = L.layerGroup();
 (META.contorno||[]).forEach(c=>L.polygon(c,{color:'#00e5ff',weight:1.5,opacity:.9,fill:false,interactive:false}).addTo(shore));
 const showShore = document.getElementById('showShore');
@@ -286,7 +299,7 @@ showShore.onchange = updShore; updShore();
 function visibleDet(){
   const c = conf.value/100;
   return {
-    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua) && (!onlyVer.checked||p.verificado) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
+    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||p.verificado) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
     lineas: showLines.checked ? DET.lineas.filter(l=>!discarded.has(l.id) && (!onlyWater.checked||l.bajo_agua) && !detType.value) : []
   };
 }
@@ -302,7 +315,7 @@ function renderDet(){
   });
   v.puntos.forEach(p=>{
     L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado)}).addTo(detLayer)
-      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':''}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
+      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
   });
   v.puntos.slice(0,400).forEach(p=>{
     const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.verificado?' ✔':' ?'}</span>`;
