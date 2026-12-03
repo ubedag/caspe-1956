@@ -278,7 +278,7 @@ const onlyVer = document.getElementById('onlyVer'), showLines = document.getElem
 const showDet = document.getElementById('showDet'), onlyWater = document.getElementById('onlyWater'), conf = document.getElementById('conf'), detType = document.getElementById('detType');
 const types = [...new Set(DET.puntos.map(p=>p.tipo))].sort();
 types.forEach(t=>detType.insertAdjacentHTML('beforeend',`<option value="${t}">${ico(t)} ${nom(t)} (${DET.puntos.filter(p=>p.tipo===t).length})</option>`));
-document.getElementById('detInfo').textContent = `${DET.puntos.filter(p=>p.bajo_agua).length} estructuras de 1956 dentro del embalse lleno (${DET.puntos.filter(p=>p.bajo_agua&&p.verificado).length} verificadas ✔, el resto con ?). ${DET.lineas.length} tramos de caminos sumergidos.`;
+document.getElementById('detInfo').textContent = `${DET.puntos.filter(p=>p.bajo_agua||p.orilla).length} estructuras de 1956 en el embalse y sus orillas: ${DET.puntos.filter(p=>(p.bajo_agua||p.orilla)&&p.verificado&&!p.dudosa).length} verificadas ✔ y ${DET.puntos.filter(p=>(p.bajo_agua||p.orilla)&&(p.dudosa||!p.verificado)).length} dudosas (?). ${DET.lineas.length} tramos de caminos sumergidos y ${(META.cortados||[]).length} cortados en la orilla.`;
 // contorno del embalse lleno
 const ROCAS = new Set(['ROCA','AFLORAMIENTO','MAJANO']);
 const showRocks = document.getElementById('showRocks'); showRocks.checked = store.get('cxRocks', true);
@@ -299,7 +299,7 @@ showShore.onchange = updShore; updShore();
 function visibleDet(){
   const c = conf.value/100;
   return {
-    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||p.verificado) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
+    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||(p.verificado&&!p.dudosa)) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
     lineas: showLines.checked ? DET.lineas.filter(l=>!discarded.has(l.id) && (!onlyWater.checked||l.bajo_agua) && !detType.value) : []
   };
 }
@@ -314,11 +314,11 @@ function renderDet(){
       .bindPopup(()=>`<b>${n} de 1956</b>${l.bajo_agua?' · bajo el agua':''}<br>${l.puntos.length} puntos<br><button onclick="discard('${l.id}')">Descartar</button>`);
   });
   v.puntos.forEach(p=>{
-    L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado)}).addTo(detLayer)
-      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
+    L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado||p.dudosa)}).addTo(detLayer)
+      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto de 1956)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
   });
   v.puntos.slice(0,400).forEach(p=>{
-    const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.verificado?' ✔':' ?'}</span>`;
+    const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.dudosa?' ?':p.verificado?' ✔':' ?'}</span>`;
     d.onclick = ()=>{ map.setView([p.lat,p.lon], 18); collapseOnMobile(); }; list.appendChild(d);
   });
 }
