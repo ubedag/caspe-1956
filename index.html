@@ -104,6 +104,13 @@ input[type=range]{width:100%}
   </div>
   <p class="hint">Iconos con <b>?</b> y más claros = sin verificar (pueden ser parcelas o bancales). Sube la barra a 50% para ver solo las verificadas. «Embalse lleno» = todo lo que queda por debajo de la cota 121,5 m (MDT del IGN), incluidas las colas de las reculas. Toca un icono para ver el tipo y las coordenadas. Si una detección es errónea, pulsa «Descartar» en su ficha.</p>
 
+  <h2>🎣 Sitios de pesca (terreno)</h2>
+  <p class="hint">Calculados con la altura del terreno del IGN y la ortofoto actual, sin IA: son objetivos. Sitios típicos de black bass.</p>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="puntas" checked> 🔺 Puntas</label><label><input type="checkbox" class="pz" data-k="colas" checked> 🎯 Colas de recula</label></div>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="islas" checked> 🏝 Islas</label><label><input type="checkbox" class="pz" data-k="lomas" checked> ⛰ Lomas sumergidas</label></div>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="vegetacion" checked> 🌿 Vegetación inundable</label><label><input type="checkbox" class="pz" data-k="taludes"> Taludes 35-45°</label></div>
+  <div class="hint" id="pescaInfo"></div>
+
   <h2>3. Mis marcas</h2>
   <div class="row">
     <select id="cat">
@@ -215,6 +222,7 @@ const LocalTiles = L.GridLayer.extend({
   }
 });
 
+const STKEY='cx';
 const saved = store.get('cxView', null);
 const map = L.map('map', {maxZoom:19, minZoom:11, maxBounds:BOUNDS.pad(0.05)});
 if (saved && BOUNDS.contains([saved[0],saved[1]])) map.setView([saved[0],saved[1]], saved[2]); else map.setView([41.275,-0.03], 13);
@@ -289,6 +297,26 @@ const cliffs = L.layerGroup();
 const showCliffs = document.getElementById('showCliffs'); showCliffs.checked = store.get('cxCliffs', true);
 const updCliffs = ()=>{ store.set('cxCliffs', showCliffs.checked); showCliffs.checked ? cliffs.addTo(map) : map.removeLayer(cliffs); };
 showCliffs.onchange = updCliffs; updCliffs();
+// ---------- Sitios de pesca calculados (sin IA) ----------
+const PZ = META.pesca || {};
+const PZI = {puntas:['🔺','Punta (saliente de la orilla rodeado de agua)','#ff3b30'], colas:['🎯','Cola de recula (entrada del arroyo)','#ffcc00'],
+  islas:['🏝','Isla con el embalse lleno','#34c759'], lomas:['⛰','Loma que queda sumergida con el embalse lleno','#af52de']};
+const pzLayers = {};
+const smallIcon = e => L.divIcon({className:'', html:`<div style="font-size:15px;line-height:15px;text-shadow:0 0 3px #000">${e}</div>`, iconSize:[16,16], iconAnchor:[8,8]});
+Object.keys(PZI).forEach(k=>{
+  const g = L.layerGroup(); pzLayers[k]=g;
+  (PZ[k]||[]).forEach(it=>{ const ll = it.p || it; L.marker(ll,{icon:smallIcon(PZI[k][0])}).bindPopup(()=>`<b>${PZI[k][0]} ${PZI[k][1]}</b><br>${fmt(ll[0],ll[1])}${it.area?`<br>Superficie ≈ ${it.area} m²`:''}`).addTo(g); });
+});
+pzLayers.vegetacion = L.layerGroup();
+(PZ.vegetacion||[]).forEach(v=>L.polygon(v.p,{color:'#2ecc40',weight:1,fillOpacity:.35}).bindPopup(()=>`<b>🌿 Vegetación inundable</b><br>Matorral o árboles que quedan bajo el agua con el embalse lleno<br>≈ ${v.area} m²`).addTo(pzLayers.vegetacion));
+pzLayers.taludes = L.layerGroup();
+(PZ.taludes||[]).forEach(l=>L.polyline(l,{color:'#ffb300',weight:3,opacity:.85,dashArray:'4 4'}).bindTooltip('Talud empinado (35-45°) en la orilla').addTo(pzLayers.taludes));
+document.querySelectorAll('.pz').forEach(cb=>{
+  const k = cb.dataset.k; cb.checked = store.get(STKEY+'pz_'+k, cb.checked);
+  const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); cb.checked ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
+  cb.onchange = upd; upd();
+});
+document.getElementById('pescaInfo').textContent = `${(PZ.puntas||[]).length} puntas · ${(PZ.colas||[]).length} colas de recula · ${(PZ.islas||[]).length} islas · ${(PZ.lomas||[]).length} lomas · ${(PZ.vegetacion||[]).length} manchas de vegetación · ${(PZ.taludes||[]).length} taludes.`;
 const shore = L.layerGroup();
 (META.contorno||[]).forEach(c=>L.polygon(c,{color:'#00e5ff',weight:1.5,opacity:.9,fill:false,interactive:false}).addTo(shore));
 const showShore = document.getElementById('showShore');
@@ -390,6 +418,11 @@ function toGPX(){
   const trk = (n,pts) => `<trk><name>${esc(n)}</name><trkseg>\n${pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}"></trkpt>`).join('\n')}\n</trkseg></trk>\n`;
   v.lineas.forEach(l=> g += trk(`${l.tipo.slice(0,5)} ${l.id}`.slice(0,15), l.puntos));
   catches.forEach(c=> g += `<wpt lat="${c.lat.toFixed(7)}" lon="${c.lon.toFixed(7)}"><time>${new Date(c.t).toISOString()}</time><name>${esc(('PEZ '+c.sp).slice(0,15))}</name><desc>${esc(cTxt(c)+(c.dep!=null?' · '+c.dep+' m':'')+(c.lure?' · '+c.lure:'')+(c.note?' · '+c.note:''))}</desc><sym>fish</sym></wpt>\n`);
+  // sitios de pesca visibles
+  const pzOn = k => document.querySelector(`.pz[data-k="${k}"]`)?.checked;
+  [['puntas','PUNTA'],['colas','COLA'],['islas','ISLA'],['lomas','LOMA']].forEach(([k,n])=>{ if(pzOn(k)) (PZ[k]||[]).forEach((it,i)=>{ const q=it.p||it; g += wpt(q[0],q[1],`${n} ${i+1}`,PZI[k][1],'diamond'); }); });
+  if (showCliffs.checked) (META.cortados||[]).forEach((l,i)=> g += trk(`CORTADO ${i+1}`, l));
+  if (pzOn('taludes')) (PZ.taludes||[]).forEach((l,i)=> g += trk(`TALUD ${i+1}`, l));
   data.trks.forEach(t=> g += trk(t.name, t.pts));
   return g + '</gpx>\n';
 }
