@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Caspe">
+<meta name="apple-mobile-web-app-title" content="Bass Tracking">
 <link rel="stylesheet" href="lib/leaflet.css">
 <script src="lib/leaflet.js"></script>
 <script src="detecciones.js"></script>
@@ -68,7 +68,7 @@ input[type=range]{width:100%}
 <aside id="side">
   <div class="row" style="justify-content:space-between">
     <h1>Embalse de Caspe</h1>
-    <span><span id="net" class="badge">sin conexión</span> <button id="toggleSide">☰</button></span>
+    <span><a href="inicio.html#elegir" class="badge" style="text-decoration:none;color:var(--text)">⇄ Embalses</a> <span id="net" class="badge">sin conexión</span> <button id="toggleSide">☰</button></span>
   </div>
   <p class="sub">Embalse de Mequinenza completo, de la cola a la presa, con todas sus reculas. Vuelo Americano Serie B 1956-57 superpuesto con la ortofoto actual. Funciona <b>sin internet</b>: las imágenes van dentro de la carpeta.</p>
 
@@ -258,6 +258,7 @@ const LocalTiles = L.GridLayer.extend({
 });
 
 const STKEY='cx';
+try{ localStorage.setItem('btLast', JSON.stringify(STKEY==='jd'?'jandula/index.html':'index.html')); }catch(e){}
 const saved = store.get('cxView', null);
 const map = L.map('map', {maxZoom:19, minZoom:11, maxBounds:BOUNDS.pad(0.05)});
 if (saved && BOUNDS.contains([saved[0],saved[1]])) map.setView([saved[0],saved[1]], saved[2]); else map.setView([41.275,-0.03], 13);
