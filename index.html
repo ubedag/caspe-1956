@@ -76,6 +76,8 @@ input[type=range]{width:100%}
     <button id="fade">◐ Fundido</button>
   </div>
   <div class="row"><label><input type="checkbox" id="swipeChk"> Cortina</label></div>
+  <div class="row"><select id="yearSel" style="flex:1"><option value="">Foto antigua: la guardada (sin conexión)</option></select></div>
+  <div class="hint">Otros años del IGN (necesitan internet): útiles los de sequía, con el embalse bajo.</div>
   <div class="row" style="justify-content:space-between"><label><input type="checkbox" id="showHs" checked> ⛰ Relieve sombreado</label><span id="hsV" class="hint"></span></div>
   <input id="opHs" type="range" min="0" max="100" value="45">
   <div class="row"><label><input type="checkbox" id="showIso" checked> Curvas de nivel / profundidad (cada 0,5 m)</label></div>
@@ -117,7 +119,7 @@ input[type=range]{width:100%}
   <div id="wx" class="hint" style="margin-top:6px"></div>
 
   <h2>🎣 Sitios de pesca (terreno)</h2>
-  <p class="hint">Calculados con la altura del terreno del IGN y la ortofoto actual, sin IA: son objetivos. Sitios típicos de black bass.</p>
+  <p class="hint">Calculados con la altura del terreno del IGN y la ortofoto actual, sin IA: son objetivos. Sitios típicos de black bass. Los iconos aparecen al acercarte (zoom 14 o más).</p>
   <div class="row"><label><input type="checkbox" class="pz" data-k="puntas" checked> 🔺 Puntas</label><label><input type="checkbox" class="pz" data-k="colas" checked> 🎯 Colas de recula</label></div>
   <div class="row"><label><input type="checkbox" class="pz" data-k="islas" checked> 🏝 Islas</label><label><input type="checkbox" class="pz" data-k="lomas" checked> ⛰ Lomas sumergidas</label></div>
   <div class="row"><label><input type="checkbox" class="pz" data-k="vegetacion" checked> 🌿 Vegetación inundable</label><label><input type="checkbox" class="pz" data-k="taludes"> Taludes 35-45°</label></div>
@@ -162,6 +164,16 @@ input[type=range]{width:100%}
     <p class="hint" id="dlInfo">Hazlo con wifi antes de salir. Guarda las dos fotos de todo el embalse en el móvil.</p>
   </div>
 
+  <h2>🧭 Navegación y rastro</h2>
+  <div class="hint" id="navInfo">Toca cualquier icono del mapa y pulsa «Llévame aquí»: verás la línea, la distancia y el rumbo (también sin cobertura).</div>
+  <div class="row"><button id="navStop" style="display:none">✕ Quitar destino</button></div>
+  <div class="row"><label><input type="checkbox" id="trkOn" checked> Grabar mi rastro de hoy</label></div>
+  <div class="row"><button id="trkGpx">⬇ Rastro en GPX</button><button id="trkDel">Borrar rastro</button><span class="hint" id="trkInfo"></span></div>
+
+  <h2>💾 Copia de seguridad</h2>
+  <div class="row"><button id="bkSave">Guardar copia</button><label class="hint" style="cursor:pointer"><input type="file" id="bkLoad" accept=".json" style="display:none"><u>Recuperar una copia</u></label></div>
+  <div class="hint">Guarda en un archivo tus marcas, peces, descartes, rastros y ajustes, para pasarlos a otro móvil.</div>
+
   <h2>En el barco</h2>
   <div class="row"><button id="gps">🛰 Mi posición</button><label><input type="checkbox" id="follow" checked> Seguir el barco</label></div>
   <div class="hint" id="coord"></div>
@@ -195,6 +207,9 @@ input[type=range]{width:100%}
   </div>
 </div></div>
 <div id="map">
+  <button id="fishBtn" title="Apuntar pez aquí" style="position:absolute;right:12px;bottom:90px;z-index:900;width:64px;height:64px;border-radius:32px;border:2px solid #fff;background:#0a6ebd;color:#fff;font-size:18px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5)">+ 🐟</button>
+  <div id="toast" style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:950;background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:18px;font-size:14px;display:none"></div>
+  <div id="navBox" style="position:absolute;left:10px;top:84px;z-index:900;background:rgba(0,0,0,.72);color:#fff;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;display:none"></div>
   <div id="swipe"></div>
   <div class="tag" id="tagL">Antigua</div>
   <div class="tag" id="tagR">Actual</div>
@@ -378,7 +393,8 @@ pzLayers.taludes = L.layerGroup();
 (PZ.taludes||[]).forEach(l=>L.polyline(l,{color:'#ffb300',weight:3,opacity:.85,dashArray:'4 4'}).bindTooltip('Talud empinado (35-45°) en la orilla').addTo(pzLayers.taludes));
 document.querySelectorAll('.pz').forEach(cb=>{
   const k = cb.dataset.k; cb.checked = store.get(STKEY+'pz_'+k, cb.checked);
-  const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); cb.checked ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
+  const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); const vis = cb.checked && (['vegetacion','taludes'].includes(k) || map.getZoom()>=14); vis ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
+  map.on('zoomend', upd);
   cb.onchange = upd; upd();
 });
 drawLevel(); if (H===null) drawIso();
@@ -568,6 +584,83 @@ document.getElementById('imp').onchange = e=>{
   });
 };
 
+// ---------- Llévame aquí ----------
+let navTarget = store.get(STKEY+'Nav', null); const navLine = L.polyline([], {color:'#ff2d55',weight:3,dashArray:'8 6'}).addTo(map);
+let navMark = null;
+window.goTo = (lat,lon,name)=>{
+  navTarget={lat,lon,name:name||'Destino'}; store.set(STKEY+'Nav',navTarget); map.closePopup(); updNav();
+  if (watch===null) document.getElementById('gps').click();
+};
+function updNav(){
+  const box=document.getElementById('navBox'), stop=document.getElementById('navStop');
+  if (navMark){ map.removeLayer(navMark); navMark=null; }
+  if (!navTarget){ navLine.setLatLngs([]); box.style.display='none'; stop.style.display='none'; return; }
+  navMark = L.circleMarker([navTarget.lat,navTarget.lon],{radius:12,color:'#ff2d55',weight:3,fill:false}).addTo(map);
+  stop.style.display='inline-block';
+  if (!lastFix){ box.style.display='block'; box.textContent=`🧭 ${navTarget.name}: esperando GPS…`; return; }
+  navLine.setLatLngs([lastFix,[navTarget.lat,navTarget.lon]]);
+  const d=distM(lastFix,[navTarget.lat,navTarget.lon]), b=bearing(lastFix,[navTarget.lat,navTarget.lon]);
+  box.style.display='block';
+  box.innerHTML=`🧭 ${esc(navTarget.name)}<br>${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} · rumbo ${Math.round(b)}° ${['N','NE','E','SE','S','SO','O','NO'][Math.round(b/45)%8]}`+(d<15?'<br>✅ Has llegado':'');
+}
+document.getElementById('navStop').onclick = ()=>{ navTarget=null; store.set(STKEY+'Nav',null); updNav(); };
+const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/'/g,'')}')">🧭 Llévame aquí</button>`;
+map.on('popupopen', e=>{
+  const ll=e.popup.getLatLng(), el=e.popup.getElement().querySelector('.leaflet-popup-content');
+  if (el && !el.querySelector('.gobtn')){ const t=(el.querySelector('b')?.textContent||'Destino').slice(0,40); const d=document.createElement('div'); d.className='gobtn'; d.innerHTML=goBtn(ll.lat,ll.lng,t); el.appendChild(d); }
+});
+
+// ---------- Rastro del día ----------
+const today = ()=>new Date().toISOString().slice(0,10);
+let track = store.get(STKEY+'trk_'+today(), []); const trkLine = L.polyline(track,{color:'#ffea00',weight:3,opacity:.9}).addTo(map);
+const trkOn = document.getElementById('trkOn'); trkOn.checked = store.get(STKEY+'TrkOn', true); trkOn.onchange=()=>store.set(STKEY+'TrkOn',trkOn.checked);
+const trkLen = ()=>track.reduce((a,p,i)=>i?a+distM(track[i-1],p):0,0);
+const updTrkInfo = ()=>{ document.getElementById('trkInfo').textContent = track.length ? `${(trkLen()/1000).toFixed(2)} km hoy` : ''; };
+function addTrack(ll){
+  if (!trkOn.checked) return;
+  if (track.length && distM(track[track.length-1],ll)<10) return;
+  track.push([+ll[0].toFixed(6),+ll[1].toFixed(6)]); trkLine.setLatLngs(track); store.set(STKEY+'trk_'+today(), track); updTrkInfo();
+}
+document.getElementById('trkDel').onclick = ()=>{ if(confirm('¿Borrar el rastro de hoy?')){ track=[]; trkLine.setLatLngs([]); store.set(STKEY+'trk_'+today(), []); updTrkInfo(); } };
+document.getElementById('trkGpx').onclick = ()=>{
+  if (track.length<2) return toast('Aún no hay rastro hoy.');
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Embalses" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>RASTRO ${today()}</name><trkseg>\n${track.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n')}\n</trkseg></trk>\n</gpx>\n`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'})); a.download=`rastro_${today()}.gpx`; document.body.appendChild(a); a.click(); a.remove();
+};
+updTrkInfo();
+
+// ---------- Copia de seguridad ----------
+document.getElementById('bkSave').onclick = ()=>{
+  const o={app:STKEY, fecha:new Date().toISOString(), datos:{}};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith(STKEY) && !k.startsWith(STKEY+'wx_')) o.datos[k]=localStorage.getItem(k); } }catch(e){}
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})); a.download=`copia_${STKEY==='jd'?'jandula':'caspe'}_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+};
+document.getElementById('bkLoad').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    const o=JSON.parse(t); if(o.app!==STKEY && !confirm('Esta copia es del otro embalse. ¿Recuperarla igualmente?')) return;
+    const merge=(k,v)=>{ const cur=store.get(k,null), nv=JSON.parse(v);
+      if (Array.isArray(cur)&&Array.isArray(nv)){ const ids=new Set(cur.map(x=>x&&x.id?x.id:JSON.stringify(x))); nv.forEach(x=>{ const id=x&&x.id?x.id:JSON.stringify(x); if(!ids.has(id)) cur.push(x); }); store.set(k,cur); }
+      else if (cur&&nv&&typeof cur==='object'&&cur.wpts){ cur.wpts=cur.wpts.concat(nv.wpts.filter(w=>!cur.wpts.some(c=>c.lat===w.lat&&c.lon===w.lon))); cur.trks=cur.trks.concat(nv.trks.filter(t=>!cur.trks.some(c=>c.name===t.name))); store.set(k,cur); }
+      else if (cur===null) store.set(k,nv); };
+    Object.entries(o.datos||{}).forEach(([k,v])=>{ try{ merge(k,v); }catch(err){} });
+    alert('Copia recuperada. Se añade lo que faltaba; la app se recarga.'); location.reload();
+  }).catch(()=>alert('No se pudo leer la copia.'));
+};
+
+// ---------- Fotos de otros años (IGN, con internet) ----------
+const YEARS = ['AMS_1956-1957','Interministerial_1973-1986','Nacional_1981-1986','OLISTAT','SIGPAC','PNOA2004','PNOA2005','PNOA2006','PNOA2007','PNOA2008','PNOA2009','PNOA2010','PNOA2011','PNOA2012','PNOA2013','PNOA2014','PNOA2015','PNOA2016','PNOA2017','PNOA2018','PNOA2019','PNOA2020','PNOA2021','PNOA2022','PNOA2023','PNOA2024'];
+const yearSel=document.getElementById('yearSel');
+YEARS.forEach(y=>yearSel.insertAdjacentHTML('beforeend',`<option value="${y}">${y.replace('AMS_','Vuelo Americano ').replace('_',' ')}</option>`));
+let yearLayer=null;
+yearSel.onchange=()=>{
+  if (yearLayer){ map.removeLayer(yearLayer); yearLayer=null; }
+  if (!yearSel.value){ hist.addTo(map); return; }
+  map.removeLayer(hist);
+  yearLayer=L.tileLayer.wms('https://www.ign.es/wms/pnoa-historico',{layers:yearSel.value,format:'image/jpeg',version:'1.3.0',pane:'hist',maxZoom:19,attribution:'© IGN'}).addTo(map);
+  if (!navigator.onLine) toast('Sin conexión: los otros años necesitan internet.');
+};
+
 // ---------- Mi barco (icono con rumbo) ----------
 const boatCfg = Object.assign({name:'Glastron', hull:'#ffffff', stripe:'#c0392b', deck:'#d9d2c3'}, store.get('cxBoat', {}));
 function boatSVG(c){
@@ -611,6 +704,7 @@ document.getElementById('gps').onclick = ()=>{
     meAcc.setLatLng(ll).setRadius(p.coords.accuracy);
     const kn = p.coords.speed!=null ? ` · ${(p.coords.speed*1.94384).toFixed(1)} nudos` : '';
     document.getElementById('coord').innerHTML = fmt(ll[0],ll[1]) + `<br>Rumbo ${heading.toFixed(0)}°${kn} · ±${p.coords.accuracy.toFixed(0)} m`;
+    addTrack(ll); updNav();
     if(first){ map.setView(ll,17); first=false; } else if (follow.checked) map.panTo(ll,{animate:true});
   }, err=>alert('No se pudo obtener la posición: '+err.message), {enableHighAccuracy:true, maximumAge:2000});
 };
@@ -668,6 +762,21 @@ document.getElementById('catchCsv').onclick = ()=>{
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download = 'capturas_caspe.csv'; document.body.appendChild(a); a.click(); a.remove();
 };
 renderCatches();
+// ---------- + Pez de un toque ----------
+const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHTML=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms); };
+function quickFish(ll){
+  const c={id:'C'+Date.now().toString(36), t:Date.now(), lat:ll[0], lon:ll[1], sp:store.get(STKEY+'LastSp','Black bass'), n:1, lure:store.get(STKEY+'LastLure',''), kg:null, cm:null, dep:null, note:''};
+  catches.push(c); saveCatches();
+  toast(`🐟 ${esc(c.sp)} guardado aquí · <u id="qfEdit">añadir peso y cebo</u>`, 6000);
+  setTimeout(()=>{ const u=document.getElementById('qfEdit'); if(u) u.onclick=()=>openCatch([c.lat,c.lon],c); },50);
+}
+document.getElementById('fishBtn').onclick = ()=>{
+  if (lastFix) return quickFish(lastFix);
+  if (!navigator.geolocation) return toast('Sin GPS: usa «En el mapa» en Mis capturas.');
+  toast('Buscando tu posición…');
+  navigator.geolocation.getCurrentPosition(p=>quickFish([p.coords.latitude,p.coords.longitude]), e=>toast('Sin GPS: '+e.message), {enableHighAccuracy:true,timeout:20000});
+};
+updNav();
 
 // ---------- Estado de red, móvil y modo app (PWA) ----------
 const net = document.getElementById('net');
