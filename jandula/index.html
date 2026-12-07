@@ -76,6 +76,9 @@ input[type=range]{width:100%}
     <button id="fade">◐ Fundido</button>
   </div>
   <div class="row"><label><input type="checkbox" id="swipeChk"> Cortina</label></div>
+  <div class="row" style="justify-content:space-between"><label><input type="checkbox" id="showHs" checked> ⛰ Relieve sombreado</label><span id="hsV" class="hint"></span></div>
+  <input id="opHs" type="range" min="0" max="100" value="45">
+  <div class="row"><label><input type="checkbox" id="showIso" checked> Curvas de nivel / profundidad (cada 0,5 m)</label></div>
   <h2>💧 Nivel del embalse</h2>
   <div class="row"><label>Está al <input id="pct" type="number" min="0" max="100" step="1" inputmode="numeric" style="width:70px"> %</label><b id="cotaV"></b></div>
   <div class="row"><label><input type="checkbox" id="showLevel" checked> Orilla a ese nivel</label><label><input type="checkbox" id="onlySub"> Solo lo sumergido</label></div>
@@ -107,6 +110,11 @@ input[type=range]{width:100%}
     <div class="list" id="discList"></div>
   </div>
   <p class="hint">Iconos con <b>?</b> y más claros = sin verificar (pueden ser parcelas o bancales). Sube la barra a 50% para ver solo las verificadas. «Embalse lleno» = todo lo que queda por debajo de la cota 357 m (MDT del IGN; la presa corona a 358 m), incluidas las colas de las reculas. Toca un icono para ver el tipo y las coordenadas. Si una detección es errónea, pulsa «Descartar» en su ficha.</p>
+
+  <h2>🌤 Tiempo, sol y luna</h2>
+  <div class="row"><input id="wxDate" type="date"><button id="wxGo">Actualizar</button></div>
+  <div id="sunMoon" class="hint" style="color:var(--text)"></div>
+  <div id="wx" class="hint" style="margin-top:6px"></div>
 
   <h2>🎣 Sitios de pesca (terreno)</h2>
   <p class="hint">Calculados con la altura del terreno del IGN y la ortofoto actual, sin IA: son objetivos. Sitios típicos de black bass.</p>
@@ -301,6 +309,14 @@ const cliffs = L.layerGroup();
 const showCliffs = document.getElementById('showCliffs'); showCliffs.checked = store.get('jdCliffs', true);
 const updCliffs = ()=>{ store.set('jdCliffs', showCliffs.checked); showCliffs.checked ? cliffs.addTo(map) : map.removeLayer(cliffs); };
 showCliffs.onchange = updCliffs; updCliffs();
+// ---------- Relieve sombreado ----------
+map.createPane('relieve'); const rp = map.getPane('relieve'); rp.style.zIndex = 260; rp.style.mixBlendMode = 'multiply'; rp.style.pointerEvents='none';
+const relieve = new LocalTiles('relieve', {pane:'relieve', bounds:BOUNDS, maxZoom:19});
+const opHs = document.getElementById('opHs'), showHs = document.getElementById('showHs');
+opHs.value = store.get(STKEY+'Hs', 45); showHs.checked = store.get(STKEY+'HsOn', true);
+const updHs = ()=>{ store.set(STKEY+'Hs', +opHs.value); store.set(STKEY+'HsOn', showHs.checked); rp.style.opacity = opHs.value/100; document.getElementById('hsV').textContent = opHs.value+'%'; showHs.checked ? relieve.addTo(map) : map.removeLayer(relieve); };
+opHs.oninput = updHs; showHs.onchange = updHs; updHs();
+
 // ---------- Nivel del embalse ----------
 const CV = META.curva, ISO = META.isolineas || {};
 const pctIn = document.getElementById('pct'), showLevel = document.getElementById('showLevel'), onlySub = document.getElementById('onlySub');
@@ -327,9 +343,23 @@ function drawLevel(){
     const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
     (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));
   }
+  drawIso();
   document.getElementById('lvlInfo').textContent = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
   renderDet();
 }
+// curvas de nivel (isolíneas del MDT cada 0,5 m) con la profundidad al nivel indicado
+const isoLayer = L.layerGroup(); const showIso = document.getElementById('showIso');
+function drawIso(){
+  isoLayer.clearLayers(); if (!showIso.checked){ map.removeLayer(isoLayer); return; }
+  Object.keys(ISO).forEach(k=>{
+    const z=+k, d = H===null ? null : H - z;
+    const col = d===null ? '#7fdbff' : d>0 ? `hsl(205,90%,${Math.max(30,70-d*8)}%)` : '#d4a373';
+    const tip = d===null ? `Curva de nivel ${z} m` : d>0 ? `Curva ${z} m · ${d.toFixed(1)} m de profundidad` : `Curva ${z} m · en seco (${(-d).toFixed(1)} m sobre el agua)`;
+    ISO[k].forEach(c=>L.polyline(c.concat([c[0]]),{color:col,weight:1,opacity:.8}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
+  });
+  isoLayer.addTo(map);
+}
+showIso.checked = store.get(STKEY+'Iso', true); showIso.onchange = ()=>{ store.set(STKEY+'Iso', showIso.checked); drawIso(); };
 pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = drawLevel; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
 
 // ---------- Sitios de pesca calculados (sin IA) ----------
@@ -351,7 +381,69 @@ document.querySelectorAll('.pz').forEach(cb=>{
   const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); cb.checked ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
   cb.onchange = upd; upd();
 });
-drawLevel();
+drawLevel(); if (H===null) drawIso();
+// ---------- Sol, luna (cálculo astronómico local, sin internet) y tiempo (Open-Meteo) ----------
+const AST = (()=>{
+  const rad=Math.PI/180, dayMs=864e5, J1970=2440588, J2000=2451545, e=rad*23.4397;
+  const toDays=d=>d.valueOf()/dayMs-0.5+J1970-J2000;
+  const ra=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l));
+  const dec=(l,b)=>Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l));
+  const alt=(H,phi,d)=>Math.asin(Math.sin(phi)*Math.sin(d)+Math.cos(phi)*Math.cos(d)*Math.cos(H));
+  const sid=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
+  const sun=d=>{const M=rad*(357.5291+0.98560028*d),C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M)),L=M+C+rad*102.9372+Math.PI;return{dec:dec(L,0),ra:ra(L,0)};};
+  const moon=d=>{const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.22935*d),l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F);return{ra:ra(l,b),dec:dec(l,b),dist:385001-20905*Math.cos(M)};};
+  const altOf=(f,date,lat,lng)=>{const d=toDays(date),c=f(d);return alt(sid(d,rad*-lng)-c.ra,rad*lat,c.dec)/rad;};
+  const illum=date=>{const d=toDays(date),s=sun(d),m=moon(d),sd=149598000;
+    const phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra));
+    const inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi));
+    const ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+    return {frac:(1+Math.cos(inc))/2, phase:0.5+0.5*inc*(ang<0?-1:1)/Math.PI};};
+  function day(date,lat,lng){   // muestreo cada 5 min del día local
+    const t0=new Date(date); t0.setHours(0,0,0,0); const S=[],Mo=[];
+    for(let i=0;i<=288;i++){const t=new Date(t0.getTime()+i*3e5); S.push([t,altOf(sun,t,lat,lng)]); Mo.push([t,altOf(moon,t,lat,lng)]);}
+    const cross=(A,h)=>{const up=[],dn=[];for(let i=1;i<A.length;i++){const a=A[i-1][1]-h,b=A[i][1]-h;if(a<0&&b>=0)up.push(A[i][0]);if(a>=0&&b<0)dn.push(A[i][0]);}return{up,dn};};
+    const ext=(A,mx)=>A.reduce((m,x)=>(mx?x[1]>m[1]:x[1]<m[1])?x:m)[0];
+    return {sun:cross(S,-0.833), moon:cross(Mo,0.133), noon:ext(S,true), transit:ext(Mo,true), under:ext(Mo,false), il:illum(new Date(t0.getTime()+432e5))};
+  }
+  return {day};
+})();
+const wxDate = document.getElementById('wxDate'); wxDate.value = new Date().toISOString().slice(0,10);
+const CEN = BOUNDS.getCenter();
+const hm = t => t ? t.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '—';
+const fase = p => p<0.03||p>0.97?'🌑 Luna nueva':p<0.22?'🌒 Creciente':p<0.28?'🌓 Cuarto creciente':p<0.47?'🌔 Gibosa creciente':p<0.53?'🌕 Luna llena':p<0.72?'🌖 Gibosa menguante':p<0.78?'🌗 Cuarto menguante':'🌘 Menguante';
+function drawSunMoon(){
+  const d = new Date(wxDate.value+'T12:00:00'), r = AST.day(d, CEN.lat, CEN.lng);
+  const win = (t,m)=> `${hm(new Date(t.getTime()-m*6e4))}–${hm(new Date(t.getTime()+m*6e4))}`;
+  const d0=new Date(d); d0.setHours(0,0,0,0); const d1=d0.getTime()+864e5, LD=744*6e4;   // día lunar/2 ≈ 12 h 24 min
+  const under = [r.transit.getTime()+LD, r.transit.getTime()-LD].map(t=>new Date(t)).find(t=>t>=d0&&t<d1);
+  const may = [r.transit, under].filter(Boolean).sort((a,b)=>a-b).map(t=>win(t,60)).join(' y ');
+  const men = [...r.moon.up, ...r.moon.dn].sort((a,b)=>a-b).map(t=>win(t,30)).join(' y ') || '—';
+  document.getElementById('sunMoon').innerHTML =
+   `☀️ Sale ${hm(r.sun.up[0])} · se pone ${hm(r.sun.dn[0])} · mediodía ${hm(r.noon)}<br>`+
+   `${fase(r.il.phase)} (${Math.round(r.il.frac*100)}% iluminada) · sale ${hm(r.moon.up[0])} · se pone ${hm(r.moon.dn[0])}<br>`+
+   `🎣 Solunar — periodos mayores: <b>${may}</b>; menores: ${men}`;
+}
+const dirTxt = g => ['N','NE','E','SE','S','SO','O','NO'][Math.round(g/45)%8];
+async function drawWx(){
+  const el = document.getElementById('wx'), key = STKEY+'wx_'+wxDate.value;
+  const show = j=>{
+    const h=j.hourly, now=new Date(), rows=[];
+    for(let i=0;i<h.time.length;i+=3){
+      const hh=h.time[i].slice(11,16);
+      rows.push(`<tr><td>${hh}</td><td><span style="display:inline-block;transform:rotate(${h.wind_direction_10m[i]+180}deg)">⬆</span> ${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (${Math.round(h.wind_gusts_10m[i])})</td><td>${Math.round(h.pressure_msl[i])}</td><td>${Math.round(h.temperature_2m[i])}°</td><td>${h.cloud_cover[i]}%</td><td>${h.precipitation[i]||''}</td></tr>`);
+    }
+    const p=h.pressure_msl, tr=p[p.length-1]-p[0];
+    el.innerHTML = `Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`+
+      `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px"><tr><th>h</th><th>Viento km/h (racha)</th><th>hPa</th><th>T</th><th>Nub.</th><th>mm</th></tr>${rows.join('')}</table>`+
+      `<div class="hint">Previsión de Open-Meteo para el centro del embalse${j._cache?' (guardada, sin conexión)':''}.</div>`;
+  };
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,precipitation&wind_speed_unit=kmh&timezone=Europe%2FMadrid&start_date=${wxDate.value}&end_date=${wxDate.value}`;
+    const r=await fetch(u); if(!r.ok) throw new Error(r.status); const j=await r.json(); store.set(key,j); show(j);
+  }catch(e){ const c=store.get(key,null); if(c){c._cache=true; show(c);} else el.textContent='Sin conexión: el viento y la presión necesitan internet (el sol y la luna funcionan siempre).'; }
+}
+wxDate.onchange = ()=>{ drawSunMoon(); drawWx(); }; document.getElementById('wxGo').onclick = ()=>{ drawSunMoon(); drawWx(); };
+drawSunMoon(); drawWx();
 document.getElementById('pescaInfo').textContent = `${(PZ.puntas||[]).length} puntas · ${(PZ.colas||[]).length} colas de recula · ${(PZ.islas||[]).length} islas · ${(PZ.lomas||[]).length} lomas · ${(PZ.vegetacion||[]).length} manchas de vegetación · ${(PZ.taludes||[]).length} taludes.`;
 const shore = L.layerGroup();
 (META.contorno||[]).forEach(c=>L.polygon(c,{color:'#00e5ff',weight:1.5,opacity:.9,fill:false,interactive:false}).addTo(shore));
