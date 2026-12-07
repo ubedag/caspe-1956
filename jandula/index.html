@@ -342,24 +342,63 @@ map.createPane('agua'); map.getPane('agua').style.zIndex = 255;
 const waterLayer = L.layerGroup().addTo(map), AGUA = META.agua || {};
 const showWater = document.getElementById('showWater'), opW = document.getElementById('opW');
 showWater.checked = store.get(STKEY+'WaterOn', true); opW.value = store.get(STKEY+'WaterOp', 75);
+const FONDO = META.fondo;
+let rasterOK = location.protocol.startsWith('http') && !!FONDO;
+const AguaRaster = L.GridLayer.extend({
+  createTile(c, done){
+    const cv=document.createElement('canvas'); cv.width=cv.height=256; const ctx=cv.getContext('2d');
+    if (H===null){ setTimeout(()=>done(null,cv),0); return cv; }
+    const tryZ = z=>{
+      if (z<11){ done(null,cv); return; }
+      const f=Math.pow(2,c.z-z), x=Math.floor(c.x/f), y=Math.floor(c.y/f), img=new Image();
+      img.onload=()=>{
+        try{
+          const sub=256/f, sx=(c.x-x*f)*sub, sy=(c.y-y*f)*sub;
+          ctx.imageSmoothingEnabled=false; ctx.drawImage(img,sx,sy,sub,sub,0,0,256,256);
+          const im=ctx.getImageData(0,0,256,256), dpx=im.data, k=253/(FONDO.L-FONDO.H0);
+          for(let i=0;i<dpx.length;i+=4){
+            const v=dpx[i]; if(!v){ dpx[i+3]=0; continue; }
+            const zz=FONDO.H0+(v-1)/k, dep=H-zz;
+            if (dep<=0){
+              if (zz < FONDO.W){ const u=Math.min(1,(-dep)/15); dpx[i]=Math.round(196-40*u); dpx[i+1]=Math.round(172-42*u); dpx[i+2]=Math.round(132-40*u); dpx[i+3]=255; }  // fondo que queda en seco (las fotos lo muestran con agua)
+              else dpx[i+3]=0;
+              continue; }
+            const t=Math.min(1,dep/25);                     // de claro (somero) a oscuro (25 m o más)
+            dpx[i]=Math.round(86-75*t); dpx[i+1]=Math.round(170-109*t); dpx[i+2]=Math.round(220-128*t); dpx[i+3]=255;
+          }
+          ctx.putImageData(im,0,0);
+        }catch(e){ rasterOK=false; ctx.clearRect(0,0,256,256); setTimeout(drawWater,0); }
+        done(null,cv);
+      };
+      img.onerror=()=>tryZ(z-1);
+      img.src=`tiles/fondo/${z}/${x}/${y}.png`;
+    };
+    tryZ(Math.min(c.z,16)); return cv;
+  }
+});
+const aguaR = new AguaRaster({pane:'agua', bounds:BOUNDS, maxZoom:19});
 function drawWater(){
   waterLayer.clearLayers(); document.getElementById('opWV').textContent = opW.value+'%';
   store.set(STKEY+'WaterOn', showWater.checked); store.set(STKEY+'WaterOp', +opW.value);
-  if (H===null || !showWater.checked) return;
+  map.getPane('agua').style.opacity = opW.value/100;
+  if (H===null || !showWater.checked){ map.removeLayer(aguaR); return; }
+  if (rasterOK){ if (!map.hasLayer(aguaR)) aguaR.addTo(map); else aguaR.redraw(); return; }
+  map.removeLayer(aguaR);
   const ks = Object.keys(AGUA).map(Number).sort((a,b)=>a-b); if (!ks.length) return;
   const ok = ks.filter(x=>x<=H+0.01), k = (ok.length ? ok[ok.length-1] : ks[0]).toFixed(2);
   const bajo = !ok.length;
-  (AGUA[k]||[]).forEach(rings=>L.polygon(rings,{pane:'agua',stroke:false,fillColor:'#1d5e86',fillOpacity:opW.value/100*(bajo?0.6:1),interactive:false}).addTo(waterLayer));
+  (AGUA[k]||[]).forEach(rings=>L.polygon(rings,{pane:'agua',stroke:false,fillColor:'#1d5e86',fillOpacity:bajo?0.6:1,interactive:false}).addTo(waterLayer));
 }
 opW.oninput = drawWater;
 const cotaFromPct = p => CV.H0 + (CV.L-CV.H0)*Math.pow(Math.max(0,Math.min(100,p))/100, 1/CV.k);
-function estado(z){
+function estado(z,ze){
   if (H===null) return '';
+  if (z==null && ze!=null){ const d=H-ze; return d>0 ? `<br>💧 <b>Bajo el agua</b>, ≈ ${d.toFixed(0)} m de profundidad <i>(fondo estimado)</i>` : `<br>☀️ <b>En seco</b> a este nivel <i>(fondo estimado)</i>`; }
   if (z==null) return H>=CV.W ? `<br>💧 <b>Bajo el agua</b>, más de ${(H-CV.W).toFixed(1)} m de profundidad` : `<br>Con el agua a ${H.toFixed(1)} m: profundidad desconocida (fondo no medido)`;
   const d = H - z;
   return d>0 ? `<br>💧 <b>Bajo el agua</b>, ≈ ${d.toFixed(1)} m de profundidad` : `<br>☀️ <b>En seco</b>, ${(-d).toFixed(1)} m por encima del agua`;
 }
-function sumergido(z){ return H===null || (z==null ? H>=CV.W : H>z); }
+function sumergido(z,ze){ return H===null || (z==null ? (ze!=null ? H>ze : H>=CV.W) : H>z); }
 function drawLevel(){
   lvlLayer.clearLayers();
   const v = parseFloat(pctIn.value);
@@ -369,13 +408,13 @@ function drawLevel(){
   let key=null, note='';
   if (H >= CV.L) key='lleno';
   else { const ks=Object.keys(ISO).map(Number).sort((a,b)=>a-b); const ok=ks.filter(x=>x<=H+0.01); key = ok.length ? ok[ok.length-1].toFixed(1) : null;
-    if (!key){ key = ks[0].toFixed(1); note = `Por debajo de ${CV.W} m el fondo no está medido: la orilla real queda por dentro de la línea discontinua.`; } }
-  if (showLevel.checked){
+    if (!key){ key = ks[0].toFixed(1); note = `Por debajo de ${CV.W} m el fondo es <b>estimado</b> (ajustado a la capacidad oficial): orilla y profundidades aproximadas.`; } }
+  if (showLevel.checked && !note){
     const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
     (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));
   }
   drawIso(); drawWater();
-  document.getElementById('lvlInfo').textContent = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
+  document.getElementById('lvlInfo').innerHTML = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
   renderDet();
 }
 // curvas de nivel (isolíneas del MDT cada 0,5 m) con la profundidad al nivel indicado
@@ -387,6 +426,13 @@ function drawIso(){
     const col = d===null ? '#7fdbff' : d>0 ? `hsl(205,90%,${Math.max(30,70-d*8)}%)` : '#d4a373';
     const tip = d===null ? `Curva de nivel ${z} m` : d>0 ? `Curva ${z} m · ${d.toFixed(1)} m de profundidad` : `Curva ${z} m · en seco (${(-d).toFixed(1)} m sobre el agua)`;
     ISO[k].forEach(c=>L.polyline(c.concat([c[0]]),{color:col,weight:1,opacity:.8}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
+  });
+  const IE = META.isobatas_est || {};
+  Object.keys(IE).forEach(k=>{
+    const z=+k, d = H===null ? null : H - z; if (d!==null && d<=0) return;
+    const col = d===null ? '#9ad0f5' : `hsl(205,90%,${Math.max(22,70-d*1.6)}%)`;
+    const tip = d===null ? `Isobata estimada ${z} m` : `Isobata estimada · ${d.toFixed(0)} m de profundidad`;
+    IE[k].forEach(c=>L.polyline(c,{color:col,weight:1,opacity:.75,dashArray:'5 4'}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
   });
   isoLayer.addTo(map);
 }
@@ -401,7 +447,7 @@ const pzLayers = {};
 const smallIcon = e => L.divIcon({className:'', html:`<div style="font-size:15px;line-height:15px;text-shadow:0 0 3px #000">${e}</div>`, iconSize:[16,16], iconAnchor:[8,8]});
 Object.keys(PZI).forEach(k=>{
   const g = L.layerGroup(); pzLayers[k]=g;
-  (PZ[k]||[]).forEach(it=>{ const ll = it.p || it; L.marker(ll,{icon:smallIcon(PZI[k][0])}).bindPopup(()=>`<b>${PZI[k][0]} ${PZI[k][1]}</b><br>${fmt(ll[0],ll[1])}${it.area?`<br>Superficie ≈ ${it.area} m²`:''}${it.p?estado(it.z):''}`).addTo(g); });
+  (PZ[k]||[]).forEach(it=>{ const ll = it.p || it; L.marker(ll,{icon:smallIcon(PZI[k][0])}).bindPopup(()=>`<b>${PZI[k][0]} ${PZI[k][1]}</b><br>${fmt(ll[0],ll[1])}${it.area?`<br>Superficie ≈ ${it.area} m²`:''}${it.p?estado(it.z,it.ze):''}`).addTo(g); });
 });
 pzLayers.vegetacion = L.layerGroup();
 (PZ.vegetacion||[]).forEach(v=>L.polygon(v.p,{color:'#2ecc40',weight:1,fillOpacity:.35}).bindPopup(()=>`<b>🌿 Vegetación inundable</b><br>Matorral o árboles que quedan bajo el agua con el embalse lleno<br>≈ ${v.area} m²`).addTo(pzLayers.vegetacion));
@@ -487,7 +533,7 @@ showShore.onchange = updShore; updShore();
 function visibleDet(){
   const c = conf.value/100;
   return {
-    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||(p.verificado&&!p.dudosa)) && (!document.getElementById('onlySub').checked||sumergido(p.z)) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
+    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||(p.verificado&&!p.dudosa)) && (!document.getElementById('onlySub').checked||sumergido(p.z,p.ze)) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
     lineas: showLines.checked ? DET.lineas.filter(l=>!discarded.has(l.id) && (!onlyWater.checked||l.bajo_agua) && !detType.value) : []
   };
 }
@@ -503,7 +549,7 @@ function renderDet(){
   });
   v.puntos.forEach(p=>{
     L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado||p.dudosa)}).addTo(detLayer)
-      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto de 2005)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${estado(p.z)}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
+      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto de 2005)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${estado(p.z,p.ze)}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
   });
   v.puntos.slice(0,400).forEach(p=>{
     const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.dudosa?' ?':p.verificado?' ✔':' ?'}</span>`;
