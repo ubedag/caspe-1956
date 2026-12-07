@@ -1,16 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="EmbalseJandula" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><name>Jandula - estructuras (dudosas)</name></metadata>
-<wpt lat="38.3632490" lon="-3.9405212"><name>RUIN J002</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.3577442" lon="-3.9366019"><name>MURO J003</name><desc>Muro (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.3446850" lon="-3.9204218"><name>MAJA J009</name><desc>Monton piedras (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.3423111" lon="-3.9026761"><name>RUIN J016</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.3400621" lon="-3.9181256"><name>RUIN J017</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2563638" lon="-3.9235474"><name>RUIN J029</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2534478" lon="-3.9242093"><name>RUIN J030</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2317641" lon="-3.9402081"><name>RUIN J037</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2317231" lon="-3.9404965"><name>RUIN J038</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2308881" lon="-3.9402466"><name>RUIN J039</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2255352" lon="-3.9631036"><name>RUIN J041</name><desc>Ruina/resto (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
-<wpt lat="38.2249763" lon="-3.9535675"><name>MURO J043</name><desc>Muro (foto 2005, revisar)</desc><sym>diamond</sym></wpt>
+<metadata><name>Jandula - estructuras y rocas</name></metadata>
+<wpt lat="38.3632490" lon="-3.9405212"><name>RUIN J002</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3577442" lon="-3.9366019"><name>MURO J003</name><desc>Muro (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3564412" lon="-3.9223801"><name>ROCA J045</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3564111" lon="-3.9225641"><name>ROCA J046</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3563034" lon="-3.9255222"><name>ROCA J047</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3562301" lon="-3.9243301"><name>CASA J048</name><desc>Casa (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3561591" lon="-3.9253079"><name>ROCA J049</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3560298" lon="-3.9293372"><name>AFLO J050</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3559458" lon="-3.9275354"><name>RUIN J051</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3558920" lon="-3.9272690"><name>ROCA J052</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3527237" lon="-3.9162305"><name>RUIN J053</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3526935" lon="-3.9156454"><name>OTRO J054</name><desc>Otro (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3479268" lon="-3.9195950"><name>AFLO J055</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3446850" lon="-3.9204218"><name>MAJA J009</name><desc>Monton piedras (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3423111" lon="-3.9026761"><name>RUIN J016</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3400621" lon="-3.9181256"><name>RUIN J017</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3236081" lon="-3.9140881"><name>AFLO J056</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3228324" lon="-3.9137778"><name>ROCA J057</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3215244" lon="-3.9132092"><name>AFLO J058</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3211990" lon="-3.9132971"><name>AFLO J059</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3190011" lon="-3.9225641"><name>RUIN J060</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3156265" lon="-3.9186227"><name>AFLO J061</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3068637" lon="-3.9102429"><name>AFLO J062</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3066633" lon="-3.9065378"><name>RUIN J063</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.3061245" lon="-3.9107675"><name>AFLO J064</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2960371" lon="-3.9259204"><name>ROCA J065</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2959164" lon="-3.9256210"><name>ROCA J066</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2956362" lon="-3.9253244"><name>ROCA J067</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2949615" lon="-3.9249207"><name>ROCA J068</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2946123" lon="-3.9245883"><name>ROCA J069</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2944657" lon="-3.9241214"><name>ROCA J070</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2837752" lon="-3.9315097"><name>AFLO J071</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2834001" lon="-3.9346628"><name>AFLO J072</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2823027" lon="-3.9315839"><name>RUIN J073</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2803860" lon="-3.9317816"><name>AFLO J074</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2783377" lon="-3.9313943"><name>AFLO J075</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2776629" lon="-3.9307352"><name>ROCA J076</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2712352" lon="-3.9369781"><name>MURO J077</name><desc>Muro (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2666292" lon="-3.9362943"><name>RUIN J078</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2664006" lon="-3.9359372"><name>RUIN J079</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2654776" lon="-3.9355005"><name>ROCA J080</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2641816" lon="-3.9348990"><name>AFLO J081</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2580180" lon="-3.9541855"><name>RUIN J082</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2578260" lon="-3.9528369"><name>AFLO J083</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2578217" lon="-3.9303561"><name>AFLO J084</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2563638" lon="-3.9235474"><name>RUIN J029</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2545219" lon="-3.9316525"><name>RUIN J085</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2542545" lon="-3.9303809"><name>RUIN J086</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2534478" lon="-3.9242093"><name>RUIN J030</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2523802" lon="-3.9192078"><name>AFLO J087</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2517611" lon="-3.9317816"><name>MAJA J088</name><desc>Monton piedras (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2459071" lon="-3.9340118"><name>ROCA J089</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2454067" lon="-3.9344376"><name>ROCA J090</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2447552" lon="-3.9342316"><name>AFLO J091</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2414634" lon="-3.9313861"><name>RUIN J092</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2378457" lon="-3.9520789"><name>AFLO J093</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2363788" lon="-3.9399197"><name>RUIN J094</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2336346" lon="-3.9512604"><name>RUIN J095</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2327414" lon="-3.9516422"><name>ROCA J096</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2325084" lon="-3.9390738"><name>RUIN J097</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2323013" lon="-3.9496921"><name>ROCA J098</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2317641" lon="-3.9402081"><name>RUIN J037</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2317231" lon="-3.9404965"><name>RUIN J038</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2313692" lon="-3.9401944"><name>AFLO J099</name><desc>Afloramiento rocoso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2308881" lon="-3.9402466"><name>RUIN J039</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2270951" lon="-3.9631503"><name>ROCA J100</name><desc>Piedra/roca (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2262299" lon="-3.9760867"><name>RUIN J101</name><desc>Ruina/resto (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2255352" lon="-3.9631036"><name>RUIN J041</name><desc>Ruina/resto (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2249763" lon="-3.9535675"><name>MURO J043</name><desc>Muro (dudosa, foto 2005)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2248620" lon="-3.9740268"><name>PRES J102</name><desc>Presa (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
+<wpt lat="38.2237270" lon="-3.9646362"><name>PTE J103</name><desc>Puente/paso (ortofoto actual, verificada)</desc><sym>diamond</sym></wpt>
 </gpx>
