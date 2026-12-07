@@ -83,6 +83,8 @@ input[type=range]{width:100%}
   <div class="row"><label><input type="checkbox" id="showIso" checked> Curvas de nivel / profundidad (cada 0,5 m)</label></div>
   <h2>💧 Nivel del embalse</h2>
   <div class="row"><label>Está al <input id="pct" type="number" min="0" max="100" step="1" inputmode="numeric" style="width:70px"> %</label><b id="cotaV"></b></div>
+  <div class="row"><label><input type="checkbox" id="showWater" checked> 🌊 Pintar el agua a ese nivel</label><span id="opWV" class="hint"></span></div>
+  <input id="opW" type="range" min="10" max="100" value="75">
   <div class="row"><label><input type="checkbox" id="showLevel" checked> Orilla a ese nivel</label><label><input type="checkbox" id="onlySub"> Solo lo sumergido</label></div>
   <div class="hint" id="lvlInfo">Escribe el % de llenado (lo publican cada semana, p. ej. en embalses.net) y verás la orilla, qué queda bajo el agua y a cuántos metros.</div>
 
@@ -336,6 +338,20 @@ opHs.oninput = updHs; showHs.onchange = updHs; updHs();
 const CV = META.curva, ISO = META.isolineas || {};
 const pctIn = document.getElementById('pct'), showLevel = document.getElementById('showLevel'), onlySub = document.getElementById('onlySub');
 let H = null; const lvlLayer = L.layerGroup().addTo(map);
+map.createPane('agua'); map.getPane('agua').style.zIndex = 255;
+const waterLayer = L.layerGroup().addTo(map), AGUA = META.agua || {};
+const showWater = document.getElementById('showWater'), opW = document.getElementById('opW');
+showWater.checked = store.get(STKEY+'WaterOn', true); opW.value = store.get(STKEY+'WaterOp', 75);
+function drawWater(){
+  waterLayer.clearLayers(); document.getElementById('opWV').textContent = opW.value+'%';
+  store.set(STKEY+'WaterOn', showWater.checked); store.set(STKEY+'WaterOp', +opW.value);
+  if (H===null || !showWater.checked) return;
+  const ks = Object.keys(AGUA).map(Number).sort((a,b)=>a-b); if (!ks.length) return;
+  const ok = ks.filter(x=>x<=H+0.01), k = (ok.length ? ok[ok.length-1] : ks[0]).toFixed(2);
+  const bajo = !ok.length;
+  (AGUA[k]||[]).forEach(rings=>L.polygon(rings,{pane:'agua',stroke:false,fillColor:'#1d5e86',fillOpacity:opW.value/100*(bajo?0.6:1),interactive:false}).addTo(waterLayer));
+}
+opW.oninput = drawWater;
 const cotaFromPct = p => CV.H0 + (CV.L-CV.H0)*Math.pow(Math.max(0,Math.min(100,p))/100, 1/CV.k);
 function estado(z){
   if (H===null) return '';
@@ -347,7 +363,7 @@ function sumergido(z){ return H===null || (z==null ? H>=CV.W : H>z); }
 function drawLevel(){
   lvlLayer.clearLayers();
   const v = parseFloat(pctIn.value);
-  if (isNaN(v)){ H=null; document.getElementById('cotaV').textContent=''; renderDet(); return; }
+  if (isNaN(v)){ H=null; document.getElementById('cotaV').textContent=''; drawWater(); renderDet(); return; }
   H = cotaFromPct(v); store.set(STKEY+'Pct', v);
   document.getElementById('cotaV').textContent = `→ cota ≈ ${H.toFixed(1)} m`;
   let key=null, note='';
@@ -358,7 +374,7 @@ function drawLevel(){
     const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
     (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));
   }
-  drawIso();
+  drawIso(); drawWater();
   document.getElementById('lvlInfo').textContent = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
   renderDet();
 }
@@ -375,7 +391,7 @@ function drawIso(){
   isoLayer.addTo(map);
 }
 showIso.checked = store.get(STKEY+'Iso', true); showIso.onchange = ()=>{ store.set(STKEY+'Iso', showIso.checked); drawIso(); };
-pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = drawLevel; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
+pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = drawLevel; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
 
 // ---------- Sitios de pesca calculados (sin IA) ----------
 const PZ = META.pesca || {};
