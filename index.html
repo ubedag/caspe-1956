@@ -498,7 +498,7 @@ function drawLevel(){
     const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
     (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));
   }
-  drawIso(); drawWater();
+  drawIso(); drawWater(); if (window.btResetRoute) window.btResetRoute();
   document.getElementById('lvlInfo').innerHTML = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
   renderDet();
 }
@@ -799,12 +799,11 @@ function showSel(ll){
   selMark = L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#ea4335',fillOpacity:1}).addTo(map);
   const card = document.getElementById('selCard');
   let info = fmt(ll[0],ll[1]);
-  if (lastFix){ const d=distM(lastFix,ll), b=bearing(lastFix,ll); info += `<br>A ${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} de ti · rumbo ${Math.round(b)}° ${dirTxt(b)}`; }
+  if (lastFix){ const d=distM(lastFix,ll), b=bearing(lastFix,ll); info += `<br>A ${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} de ti en línea recta · rumbo ${Math.round(b)}° ${dirTxt(b)}`; }
   document.getElementById('selInfo').innerHTML = info;
-  const [la,lo] = ll, gm = `https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}&travelmode=driving`;
+  const [la,lo] = ll;
   document.getElementById('selActs').innerHTML =
-    `<button class="primary" id="selGo">🧭 Ir aquí</button><button id="selMk">📍 Guardar</button><button id="selFish">🐟 Captura</button>`+
-    `<a href="${gm}" target="_blank" rel="noopener"><button style="width:100%">🚗 En coche</button></a>`;
+    `<button class="primary" id="selGo">🧭 Ir en barca</button><button id="selMk">📍 Guardar</button><button id="selFish">🐟 Captura</button>`;
   document.getElementById('selGo').onclick = ()=>{ hideSel(); goTo(la,lo,'Punto del mapa'); };
   document.getElementById('selMk').onclick = ()=>{ data.wpts.push({lat:la,lon:lo,cat:'OTRO',name:('PUNTO '+(data.wpts.length+1)).slice(0,15)}); save(); hideSel(); toast('📍 Marca guardada (cámbiale el nombre en Mis marcas)'); };
   document.getElementById('selFish').onclick = ()=>{ hideSel(); openCatch(ll); };
@@ -812,36 +811,150 @@ function showSel(ll){
 }
 document.getElementById('selX').onclick = hideSel;
 
-// ---------- Llévame aquí ----------
-let navTarget = store.get(STKEY+'Nav', null); const navLine = L.polyline([], {color:'#ff2d55',weight:3,dashArray:'8 6'}).addTo(map);
-let navMark = null;
+// ---------- Ruta navegable por el agua (A* sobre el fondo del embalse) ----------
+const RUTA = (()=>{
+  let G = null, loading = null;           // rejilla: tesela por tesela, valor de cota codificado (0 = fuera del embalse)
+  const lon2x = (lo,z)=>(lo+180)/360*Math.pow(2,z)*256;
+  const lat2y = (la,z)=>{ const r=la*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256; };
+  const x2lon = (x,z)=>x/(Math.pow(2,z)*256)*360-180;
+  const y2lat = (y,z)=>{ const n=Math.PI-2*Math.PI*y/(Math.pow(2,z)*256); return 180/Math.PI*Math.atan(Math.sinh(n)); };
+  async function load(){
+    if (G) return G; if (loading) return loading;
+    loading = (async()=>{
+      const list = await (await fetch('tiles.json')).json();
+      const by = {}; list.forEach(f=>{ const m=f.match(/tiles\/fondo\/(\d+)\/(\d+)\/(\d+)\.png$/); if(m) (by[m[1]]=by[m[1]]||[]).push([+m[2],+m[3]]); });
+      const zs = Object.keys(by).map(Number).sort((a,b)=>b-a);
+      const z = zs.find(z=>by[z].length<=60) || zs[zs.length-1], T = by[z];
+      const x0=Math.min(...T.map(t=>t[0])), y0=Math.min(...T.map(t=>t[1])), tw=Math.max(...T.map(t=>t[0]))-x0+1, th=Math.max(...T.map(t=>t[1]))-y0+1;
+      const slot = new Int32Array(tw*th).fill(-1), V = new Uint8Array(T.length*65536);
+      const cv = document.createElement('canvas'); cv.width=cv.height=256; const ctx = cv.getContext('2d',{willReadFrequently:true});
+      for (let i=0;i<T.length;i++){
+        const [tx,ty] = T[i]; slot[(ty-y0)*tw+(tx-x0)] = i;
+        const img = await new Promise((ok,ko)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=ko; im.src=`tiles/fondo/${z}/${tx}/${ty}.png`; });
+        ctx.clearRect(0,0,256,256); ctx.drawImage(img,0,0); const d = ctx.getImageData(0,0,256,256).data;
+        for (let k=0;k<65536;k++) V[i*65536+k] = d[k*4+3] ? d[k*4] : 0;
+      }
+      G = {z, x0:x0*256, y0:y0*256, tw, th, slot, V, n:T.length};
+      return G;
+    })();
+    try { return await loading; } finally { loading = null; }
+  }
+  // id de nodo <-> píxel global
+  const idOf = (g,px,py)=>{ const tx=(px>>8)-(g.x0>>8), ty=(py>>8)-(g.y0>>8); if(tx<0||ty<0||tx>=g.tw||ty>=g.th) return -1; const s=g.slot[ty*g.tw+tx]; return s<0?-1:s*65536+(py&255)*256+(px&255); };
+  function find(fromLL, toLL, level){
+    const g = G, z = g.z, F = FONDO, k = 253/(F.L-F.H0);
+    const vt = 1 + (level - 0.6 - F.H0)*k;                       // al menos ~0,6 m de agua bajo el casco
+    const ok = id => { if (id<0) return false; const v=g.V[id]; return v>0 && v<vt; };
+    const P = ll=>[Math.floor(lon2x(ll[1],z)), Math.floor(lat2y(ll[0],z))];
+    const pxm = 156543.03*Math.cos(fromLL[0]*Math.PI/180)/Math.pow(2,z), RMAX = Math.ceil(200/pxm);
+    const snap = ([px,py])=>{ for(let r=0;r<=RMAX;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){ if(Math.max(Math.abs(dx),Math.abs(dy))!==r) continue; if(ok(idOf(g,px+dx,py+dy))) return [px+dx,py+dy]; } return null; };
+    const a = snap(P(fromLL)), b = snap(P(toLL));
+    if (!a) return {fail:'Estás a más de 200 m del agua del embalse: acércate al agua y vuelve a pulsar Ir en barca.'};
+    if (!b) return {fail:'El destino queda en seco (a más de 200 m del agua) con el nivel actual.'};
+    const N = g.n*65536, gs = new Float32Array(N).fill(Infinity), par = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const slotXY = new Int32Array(g.n*2); for(let i=0;i<g.slot.length;i++) if(g.slot[i]>=0){ slotXY[g.slot[i]*2]=g.x0+(i%g.tw)*256; slotXY[g.slot[i]*2+1]=g.y0+((i/g.tw)|0)*256; }
+    const cx = id=>slotXY[((id/65536)|0)*2]+(id&255), cy = id=>slotXY[((id/65536)|0)*2+1]+((id&65535)>>8);
+    const sId = idOf(g,a[0],a[1]), eId = idOf(g,b[0],b[1]), ex=b[0], ey=b[1];
+    const H = (x,y)=>{ const dx=Math.abs(x-ex), dy=Math.abs(y-ey); return Math.max(dx,dy)+0.4142*Math.min(dx,dy); };
+    // montículo binario
+    let hk = new Float64Array(1<<16), hv = new Int32Array(1<<16), hn = 0;
+    const push=(key,v)=>{ if(hn===hk.length){ const k2=new Float64Array(hn*2); k2.set(hk); hk=k2; const v2=new Int32Array(hn*2); v2.set(hv); hv=v2; }
+      let i=hn++; while(i>0){ const pI=(i-1)>>1; if(hk[pI]<=key) break; hk[i]=hk[pI]; hv[i]=hv[pI]; i=pI; } hk[i]=key; hv[i]=v; };
+    const pop=()=>{ const top=hv[0], k=hk[--hn], v=hv[hn]; let i=0; for(;;){ let c=2*i+1; if(c>=hn) break; if(c+1<hn&&hk[c+1]<hk[c]) c++; if(hk[c]>=k) break; hk[i]=hk[c]; hv[i]=hv[c]; i=c; } hk[i]=k; hv[i]=v; return top; };
+    gs[sId]=0; push(H(a[0],a[1]), sId);
+    const DX=[1,-1,0,0,1,1,-1,-1], DY=[0,0,1,-1,1,-1,1,-1], DC=[1,1,1,1,1.4142,1.4142,1.4142,1.4142];
+    let found=false;
+    while(hn){
+      const u=pop(); if(closed[u]) continue; closed[u]=1; if(u===eId){ found=true; break; }
+      const ux=cx(u), uy=cy(u);
+      for(let d=0;d<8;d++){
+        const w=idOf(g,ux+DX[d],uy+DY[d]); if(!ok(w)||closed[w]) continue;
+        if (d>=4 && (!ok(idOf(g,ux+DX[d],uy))||!ok(idOf(g,ux,uy+DY[d])))) continue;   // sin cortar esquinas de tierra
+        const ng=gs[u]+DC[d]; if(ng<gs[w]){ gs[w]=ng; par[w]=u; push(ng+H(ux+DX[d],uy+DY[d]), w); }
+      }
+    }
+    if(!found) return {fail:`No hay paso por agua hasta ese punto con el embalse a ${level.toFixed(1)} m.`};
+    let path=[]; for(let v=eId; v!==-1; v=par[v]) path.push([cx(v)+.5, cy(v)+.5]); path.reverse();
+    // simplificar: unir puntos que se ven sin pisar tierra
+    const sees=(p,q)=>{ const n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])*2); for(let i=1;i<n;i++){ const t=i/n; if(!ok(idOf(g,Math.floor(p[0]+(q[0]-p[0])*t),Math.floor(p[1]+(q[1]-p[1])*t)))) return false; } return true; };
+    const out=[path[0]]; let i=0; while(i<path.length-1){ let j=Math.min(path.length-1,i+400); while(j>i+1 && !sees(path[i],path[j])) j--; out.push(path[j]); i=j; }
+    const pts = out.map(([x,y])=>[y2lat(y,z), x2lon(x,z)]);
+    if (distM(pts[0],fromLL) < 3*pxm) pts[0] = fromLL;            // si estás en el agua, la ruta sale desde el barco
+    if (distM(pts[pts.length-1],toLL) < 3*pxm) pts[pts.length-1] = toLL;
+    let len=0; for(let q=1;q<pts.length;q++) len+=distM(pts[q-1],pts[q]);
+    return {pts, len, level};
+  }
+  return {load, find};
+})();
+
+// ---------- Ir en barca ----------
+let navTarget = store.get(STKEY+'Nav', null); const navLine = L.polyline([], {color:'#1a73e8',weight:6,opacity:.9}).addTo(map);
+const navCasing = L.polyline([], {color:'#fff',weight:10,opacity:.8}).addTo(map); navLine.bringToFront();
+let navMark = null, navRoute = null, routing = false, lastRouteT = 0;
+const lvlNav = ()=> H!==null ? H : CV.L;
+async function calcRoute(fit){
+  if (!navTarget || !lastFix || routing) return;
+  if (!rasterOK){ navRoute = {fail:'Abre la app desde la web (https) para calcular rutas por el agua.'}; updNav(); return; }
+  routing = true; lastRouteT = Date.now();
+  document.getElementById('navBox').style.display='block';
+  document.getElementById('navBox').innerHTML = `<div class="nvRow"><div class="nvArr">⏳</div><div><div class="nvD">Calculando ruta…</div><div class="nvT">por el agua del embalse</div></div></div>`;
+  await new Promise(r=>setTimeout(r,30));
+  try{ await RUTA.load(); navRoute = RUTA.find(lastFix, [navTarget.lat,navTarget.lon], lvlNav()); }
+  catch(e){ navRoute = {fail:'No se pudo calcular la ruta: '+e.message}; }
+  routing = false;
+  if (navRoute && navRoute.pts && fit) map.fitBounds(navRoute.pts,{padding:[70,70],maxZoom:17});
+  if (navRoute && navRoute.fail) toast('⚠️ '+navRoute.fail, 6000);
+  updNav();
+}
+window.btResetRoute = ()=>{ if (navTarget){ navRoute=null; calcRoute(false); } };
 window.goTo = (lat,lon,name)=>{
-  navTarget={lat,lon,name:name||'Destino'}; store.set(STKEY+'Nav',navTarget); map.closePopup(); closeSheet(); hideSel(); updNav();
-  if (lastFix) map.fitBounds([lastFix,[lat,lon]],{padding:[80,80],maxZoom:17});
+  navTarget={lat,lon,name:name||'Destino'}; navRoute=null; store.set(STKEY+'Nav',navTarget); map.closePopup(); closeSheet(); hideSel();
   if (watch===null) document.getElementById('gps').click();
+  updNav(); calcRoute(true);
 };
+// punto más cercano de la ruta a mi posición → siguiente punto de giro
+function onRoute(pts, me){
+  let best=Infinity, bi=0, bt=0;
+  for(let i=0;i<pts.length-1;i++){
+    const a=pts[i], b=pts[i+1], kx=111320*Math.cos(me[0]*Math.PI/180), ky=111320;
+    const ax=(a[1]-me[1])*kx, ay=(a[0]-me[0])*ky, bx=(b[1]-me[1])*kx, by=(b[0]-me[0])*ky, vx=bx-ax, vy=by-ay;
+    const t=Math.max(0,Math.min(1,-(ax*vx+ay*vy)/((vx*vx+vy*vy)||1))), qx=ax+vx*t, qy=ay+vy*t, d=Math.hypot(qx,qy);
+    if(d<best){ best=d; bi=i; bt=t; }
+  }
+  let next=bi+1; if (distM(me,pts[next])<20 && next<pts.length-1) next++;
+  let rest=distM(me,pts[next]); for(let i=next;i<pts.length-1;i++) rest+=distM(pts[i],pts[i+1]);
+  return {off:best, next, rest};
+}
 function updNav(){
   const box=document.getElementById('navBox'), stop=document.getElementById('navStop');
   if (navMark){ map.removeLayer(navMark); navMark=null; }
-  if (!navTarget){ navLine.setLatLngs([]); box.style.display='none'; stop.style.display='none'; return; }
-  navMark = L.circleMarker([navTarget.lat,navTarget.lon],{radius:12,color:'#ff2d55',weight:3,fill:false}).addTo(map);
+  if (!navTarget){ navLine.setLatLngs([]); navCasing.setLatLngs([]); box.style.display='none'; stop.style.display='none'; return; }
+  navMark = L.circleMarker([navTarget.lat,navTarget.lon],{radius:11,color:'#fff',weight:3,fillColor:'#ea4335',fillOpacity:1}).addTo(map);
   stop.style.display='inline-block'; box.style.display='block';
-  const nm = esc(navTarget.name), x = '<button id="nvX" aria-label="Terminar">✕</button>';
+  if (routing) return;
+  const nm = esc(navTarget.name), x = '<button id="nvX" aria-label="Terminar">✕</button>', to=[navTarget.lat,navTarget.lon];
+  const fmtD = d=> d<1000?Math.round(d)+' m':(d/1000).toFixed(d<10000?2:1)+' km';
   if (!lastFix){ box.innerHTML=`<div class="nvRow"><div class="nvArr">🧭</div><div><div class="nvD">Buscando GPS…</div><div class="nvT">${nm}</div></div>${x}</div>`; }
-  else {
-    const to=[navTarget.lat,navTarget.lon]; navLine.setLatLngs([lastFix,to]);
-    const d=distM(lastFix,to), b=bearing(lastFix,to), moving = lastSpd!=null && lastSpd>0.7;
-    const rel = ((b-heading+540)%360)-180;
+  else if (!navRoute){ calcRoute(true); return; }
+  else if (navRoute.fail){
+    navCasing.setLatLngs([]); navLine.setLatLngs([]);
+    box.innerHTML=`<div class="nvRow"><div class="nvArr">⚠️</div><div><div class="nvD" style="font-size:17px">Sin ruta por el agua</div><div>${esc(navRoute.fail)}</div><div class="nvT">${nm}</div></div>${x}</div>`;
+  } else {
+    const r = onRoute(navRoute.pts, lastFix);
+    if (r.off>70 && Date.now()-lastRouteT>15000){ navRoute=null; calcRoute(false); return; }   // te has salido de la ruta: recalcular
+    const live = [lastFix].concat(navRoute.pts.slice(r.next)); navLine.setLatLngs(live); navCasing.setLatLngs(live);
+    const nx = navRoute.pts[r.next], b = bearing(lastFix,nx), dn = distM(lastFix,nx), moving = lastSpd!=null && lastSpd>0.7;
+    const rel = ((b-heading+540)%360)-180, last = r.next===navRoute.pts.length-1;
     const turn = !moving ? `Rumbo ${Math.round(b)}° ${dirTxt(b)}` : Math.abs(rel)<12 ? 'Sigue recto' : `Gira ${Math.abs(Math.round(rel))}° a la ${rel>0?'derecha':'izquierda'}`;
-    const min = moving ? d/lastSpd/60 : null;
-    const eta = min==null ? '' : ` · ${min<1?'<1':Math.round(min)} min (${new Date(Date.now()+min*6e4).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})})`;
-    box.innerHTML = `<div class="nvRow"><div class="nvArr" style="transform:rotate(${moving?rel:b}deg)">⬆</div><div><div class="nvD">${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'}</div><div>${turn}${eta}</div><div class="nvT">${nm}</div></div>${x}</div>`;
-    if (d<15 && !navTarget.arr){ navTarget.arr = true; try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){} toast(`✅ Has llegado: ${nm}`); }
+    const min = moving ? r.rest/lastSpd/60 : null;
+    const eta = min==null ? '' : ` · ${min<1?'<1':Math.round(min)} min (llegas ${new Date(Date.now()+min*6e4).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})})`;
+    box.innerHTML = `<div class="nvRow"><div class="nvArr" style="transform:rotate(${moving?rel:b}deg)">⬆</div><div><div class="nvD">${fmtD(r.rest)}</div><div>${turn}${last?'':' · próximo giro a '+fmtD(dn)}${eta}</div><div class="nvT">${nm} · ruta por el agua (cota ${navRoute.level.toFixed(1)} m)</div></div>${x}</div>`;
+    if (r.rest<20 && !navTarget.arr){ navTarget.arr = true; try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){} toast(`✅ Has llegado: ${nm}`); }
   }
-  document.getElementById('nvX').onclick = ()=>document.getElementById('navStop').click();
+  const xb=document.getElementById('nvX'); if (xb) xb.onclick = ()=>document.getElementById('navStop').click();
 }
-document.getElementById('navStop').onclick = ()=>{ navTarget=null; store.set(STKEY+'Nav',null); updNav(); };
-const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/'/g,'')}')">🧭 Llévame aquí</button>`;
+document.getElementById('navStop').onclick = ()=>{ navTarget=null; navRoute=null; store.set(STKEY+'Nav',null); updNav(); };
+const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/'/g,'')}')">🧭 Ir en barca</button>`;
 map.on('popupopen', e=>{
   const ll=e.popup.getLatLng(), el=e.popup.getElement().querySelector('.leaflet-popup-content');
   if (el && !el.querySelector('.gobtn')){ const t=(el.querySelector('b')?.textContent||'Destino').slice(0,40); const d=document.createElement('div'); d.className='gobtn'; d.innerHTML=goBtn(ll.lat,ll.lng,t); el.appendChild(d); }
