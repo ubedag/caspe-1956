@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#081830">
+<title>Vista 3D</title>
+<style>
+:root{--bg:#081830;--panel:rgba(8,24,48,.82);--text:#eaf2ff;--muted:#9fb3cf;--accent:#1ea7e1}
+:root[data-theme="light"]{--bg:#dfe9f5;--panel:rgba(255,255,255,.9);--text:#0b1b33;--muted:#4a5d78;--accent:#0a78b3}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;touch-action:none}
+.bar{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+.bar button,.bar select{font:inherit;color:var(--text);background:var(--panel);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:7px 12px}
+#info{position:fixed;left:8px;right:8px;bottom:max(10px,env(safe-area-inset-bottom));z-index:5;background:var(--panel);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--text)}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:6;color:var(--text);font-size:16px}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <button id="back">‹ Mapa</button>
+  <select id="capa"><option value="now">Foto actual</option><option value="old">Foto antigua</option></select>
+  <select id="ex"><option value="1">Relieve ×1</option><option value="1.5">×1,5</option><option value="2" selected>×2</option><option value="3">×3</option></select>
+  <button id="agua">🌊 Agua</button>
+  <select id="area"><option value="13">Vista amplia</option><option value="15">Vista cercana</option></select>
+</div>
+<div id="load">Cargando el terreno…</div>
+<div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './lib/OrbitControls.js';
+const Q = new URLSearchParams(location.search);
+const lat0 = +Q.get('lat'), lon0 = +Q.get('lon'), H = Q.get('h')!==null && Q.get('h')!=='' ? +Q.get('h') : null;
+const OLD = Q.get('capa') || 'hist56', NAME = Q.get('n') || 'Embalse', W = +Q.get('w') || null;
+let zt = +Q.get('z') >= 15 ? 15 : 13;
+document.getElementById('area').value = String(zt);
+document.getElementById('back').onclick = ()=>history.length>1 ? history.back() : location.href='index.html';
+const N=3, SEG=128, TEXZ = z=>z+1;                     // 3×3 teselas; textura un nivel más detallado
+const t2 = (la,lo,z)=>{ const n=2**z; return [(lo+180)/360*n, (1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2*n]; };
+const img = src=>new Promise((ok,ko)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ko(src); i.src=src; });
+async function tileImg(dir,z,x,y,minZ=11){          // con recurso a teselas de zoom inferior
+  for (let zz=z; zz>=minZ; zz--){ const f=2**(z-zz), X=Math.floor(x/f), Y=Math.floor(y/f);
+    try{ const i=await img(`tiles/${dir}/${zz}/${X}/${Y}.${dir==='altura'||dir==='fondo'?'png':'jpg'}`); return {i,f,ox:(x-X*f),oy:(y-Y*f)}; }catch(e){} }
+  return null;
+}
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'), antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4e8); scene.fog = new THREE.Fog(0x9fc4e8, 8000, 30000);
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 5, 80000);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.49;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.1)); const sun=new THREE.DirectionalLight(0xffffff,0.9); sun.position.set(-1,2,1); scene.add(sun);
+let mesh=null, water=null, hmin=0, hmax=0, ex=2, waterOn=H!==null;
+const canvasTex = document.createElement('canvas');
+async function build(){
+  document.getElementById('load').style.display='flex';
+  if (mesh){ scene.remove(mesh); mesh.geometry.dispose(); }
+  if (water){ scene.remove(water); }
+  const [fx,fy]=t2(lat0,lon0,zt), cx=Math.floor(fx), cy=Math.floor(fy), x0=cx-1, y0=cy-1;
+  const tileM = 40075016.686*Math.cos(lat0*Math.PI/180)/2**zt, size=N*tileM;
+  // alturas
+  const G=N*(SEG-1)+1, hs=new Float32Array(G*G); let ok=0;
+  const cv=document.createElement('canvas'); cv.width=cv.height=SEG; const cx2=cv.getContext('2d',{willReadFrequently:true});
+  for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+    const r=await tileImg('altura',zt,x0+i,y0+j,13); if(!r) continue;
+    try{
+      cx2.clearRect(0,0,SEG,SEG); cx2.imageSmoothingEnabled=false;
+      const s=SEG/r.f; cx2.drawImage(r.i, r.ox*s, r.oy*s, s, s, 0,0,SEG,SEG);
+      const d=cx2.getImageData(0,0,SEG,SEG).data;
+      for(let v=0;v<SEG;v++) for(let u=0;u<SEG;u++){ const k=(v*SEG+u)*4; hs[(j*(SEG-1)+v)*G + i*(SEG-1)+u] = -10000 + (d[k]*65536+d[k+1]*256+d[k+2])*0.1; }
+      ok++;
+    }catch(e){ document.getElementById('load').textContent='La vista 3D necesita abrir la app desde la web (no desde un archivo).'; return; }
+  }
+  if (!ok){ document.getElementById('load').textContent='No hay datos de relieve en esta zona: acércate al embalse en el mapa.'; return; }
+  hmin=Infinity; hmax=-Infinity; for(const h of hs){ if(h<hmin)hmin=h; if(h>hmax)hmax=h; }
+  const geo=new THREE.PlaneGeometry(size,size,G-1,G-1); geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position; for(let k=0;k<pos.count;k++) pos.setY(k,(hs[k]-hmin)*ex);
+  geo.computeVertexNormals();
+  // textura
+  const TZ=TEXZ(zt), sub=2**(TZ-zt), TS=256; canvasTex.width=canvasTex.height=N*sub*TS; const tc=canvasTex.getContext('2d');
+  tc.fillStyle='#777'; tc.fillRect(0,0,canvasTex.width,canvasTex.height);
+  const dir = document.getElementById('capa').value==='old' ? OLD : 'now';
+  const jobs=[];
+  for(let j=0;j<N*sub;j++) for(let i=0;i<N*sub;i++) jobs.push((async()=>{ const r=await tileImg(dir,TZ,x0*sub+i,y0*sub+j); if(!r) return;
+    const s=TS/r.f; tc.drawImage(r.i, r.ox*s, r.oy*s, s, s, i*TS, j*TS, TS, TS); })());
+  await Promise.all(jobs);
+  const tex=new THREE.CanvasTexture(canvasTex); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex})); scene.add(mesh);
+  // agua al % indicado
+  if (H!==null){
+    water=new THREE.Mesh(new THREE.PlaneGeometry(size,size), new THREE.MeshPhongMaterial({color:0x1d5e86,transparent:true,opacity:0.78,shininess:80}));
+    water.rotation.x=-Math.PI/2; water.position.y=(H-hmin)*ex; water.visible=waterOn; scene.add(water);
+  }
+  // cámara: centrada en el punto, mirando desde el sureste
+  const ux=(fx-x0)/N*size-size/2, uz=(fy-y0)/N*size-size/2;
+  const hc=(hs[Math.round((fy-y0)/N*(G-1))*G+Math.round((fx-x0)/N*(G-1))]-hmin)*ex;
+  if (!build.done){ camera.position.set(ux+size*0.25, hc+size*0.35, uz+size*0.45); controls.target.set(ux,hc,uz); build.done=true; }
+  controls.maxDistance=size*1.5; controls.update();
+  document.getElementById('load').style.display='none';
+  document.getElementById('info').innerHTML=`<b>${NAME}</b> · zona de ${(size/1000).toFixed(1)} km · cotas ${Math.round(hmin)}–${Math.round(hmax)} m · relieve ×${ex}`+
+    (H!==null?` · agua a ${H.toFixed(1)} m`:' · pon el % en el mapa para ver el agua')+
+    (W!==null?`<br><span style="color:var(--muted)">Por debajo de ${W} m el fondo es estimado. Un dedo: girar · dos: acercar e inclinar.</span>`:'');
+}
+document.getElementById('ex').onchange=e=>{ ex=+e.target.value; build(); };
+document.getElementById('capa').onchange=()=>build();
+document.getElementById('area').onchange=e=>{ zt=+e.target.value; build.done=false; build(); };
+document.getElementById('agua').onclick=()=>{ waterOn=!waterOn; if(water) water.visible=waterOn; };
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.setAnimationLoop(()=>{ controls.update(); renderer.render(scene,camera); });
+build();
+</script>
+</body>
+</html>

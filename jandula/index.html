@@ -272,6 +272,7 @@ input[type=range]{width:100%}
 </div></div>
 <div id="selCard"><button id="selX" aria-label="Cerrar">✕</button><div class="t" id="selT">📍 Punto seleccionado</div><div class="hint" id="selInfo"></div><div class="acts" id="selActs"></div></div>
 <div id="map">
+  <button id="btn3d" title="Ver en 3D" style="position:absolute;right:12px;bottom:166px;z-index:900;width:64px;height:64px;border-radius:32px;border:2px solid #fff;background:#081830;color:#fff;font-size:17px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5)">🗻 3D</button>
   <button id="fishBtn" title="Apuntar pez aquí" style="position:absolute;right:12px;bottom:90px;z-index:900;width:64px;height:64px;border-radius:32px;border:2px solid #fff;background:#0a6ebd;color:#fff;font-size:18px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5)">+ 🐟</button>
   <div id="toast" style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:950;background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:18px;font-size:14px;display:none"></div>
   <div id="navBox"></div>
@@ -793,7 +794,7 @@ document.getElementById('imp').onchange = e=>{
 
 // ---------- Punto seleccionado (tocar el mapa) ----------
 let selMark = null;
-function hideSel(){ document.getElementById('selCard').style.display='none'; if (selMark){ map.removeLayer(selMark); selMark=null; } document.getElementById('fishBtn').style.display=''; }
+function hideSel(){ document.getElementById('selCard').style.display='none'; if (selMark){ map.removeLayer(selMark); selMark=null; } document.getElementById('fishBtn').style.display=''; document.getElementById('btn3d').style.display=''; }
 function showSel(ll){
   if (selMark) map.removeLayer(selMark);
   selMark = L.circleMarker(ll,{radius:10,color:'#fff',weight:3,fillColor:'#ea4335',fillOpacity:1}).addTo(map);
@@ -807,7 +808,7 @@ function showSel(ll){
   document.getElementById('selGo').onclick = ()=>{ hideSel(); goTo(la,lo,'Punto del mapa'); };
   document.getElementById('selMk').onclick = ()=>{ data.wpts.push({lat:la,lon:lo,cat:'OTRO',name:('PUNTO '+(data.wpts.length+1)).slice(0,15)}); save(); hideSel(); toast('📍 Marca guardada (cámbiale el nombre en Mis marcas)'); };
   document.getElementById('selFish').onclick = ()=>{ hideSel(); openCatch(ll); };
-  card.style.display = 'block'; document.getElementById('fishBtn').style.display='none';
+  card.style.display = 'block'; document.getElementById('fishBtn').style.display='none'; document.getElementById('btn3d').style.display='none';
 }
 document.getElementById('selX').onclick = hideSel;
 
@@ -1112,6 +1113,12 @@ document.getElementById('catchCsv').onclick = ()=>{
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download = 'capturas_jandula.csv'; document.body.appendChild(a); a.click(); a.remove();
 };
 renderCatches();
+// ---------- Vista 3D ----------
+document.getElementById('btn3d').onclick = ()=>{
+  const c=map.getCenter(), q=new URLSearchParams({lat:c.lat.toFixed(5), lon:c.lng.toFixed(5), z:map.getZoom(), capa:'antigua', n:'Jándula', w:CV.W});
+  if (H!==null) q.set('h', H.toFixed(2));
+  location.href='vista3d.html?'+q.toString();
+};
 // ---------- + Pez de un toque ----------
 const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHTML=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms); };
 function quickFish(ll){
