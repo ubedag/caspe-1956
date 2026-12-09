@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#081830">
+<title>Embalse del Jándula (versión anterior)</title>
+<link rel="manifest" href="../manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bass Tracking">
+<link rel="stylesheet" href="lib/leaflet.css">
+<script src="lib/leaflet.js"></script>
+<script src="detecciones.js"></script>
+<style>
+:root{--bg:#f4f6f8;--panel:#ffffff;--text:#1b2430;--muted:#5d6b7a;--accent:#0a6ebd;--border:#d6dde4;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11161c;--panel:#1b232c;--text:#e6edf3;--muted:#9aa7b4;--accent:#4aa3ff;--border:#2d3945;--danger:#ff6b5b}}
+:root[data-theme="dark"]{--bg:#11161c;--panel:#1b232c;--text:#e6edf3;--muted:#9aa7b4;--accent:#4aa3ff;--border:#2d3945;--danger:#ff6b5b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#app{display:flex;height:100%}
+#side{width:340px;max-width:100%;overflow-y:auto;background:var(--panel);border-right:1px solid var(--border);padding:12px 16px}
+#map{flex:1;position:relative;background:#222}
+h1{font-size:18px;margin:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 6px}
+.sub{color:var(--muted);font-size:12px;margin:4px 0 8px}
+input,select,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
+button{cursor:pointer}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+.row>select{flex:1;min-width:0}
+input[type=range]{width:100%}
+.list div{padding:4px 6px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px}
+.list div:hover{background:var(--bg)}
+.list .del{float:right;color:var(--danger);border:none;background:none;padding:0 4px}
+.list{max-height:260px;overflow-y:auto}
+#swipe{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 4px #000;z-index:800;cursor:ew-resize;display:none;touch-action:none}
+#swipe::after{content:"⇆";position:absolute;top:50%;left:-14px;width:32px;height:32px;border-radius:50%;background:#fff;color:#000;text-align:center;line-height:32px;font-size:18px}
+.tag{position:absolute;top:10px;z-index:700;background:rgba(0,0,0,.6);color:#fff;padding:3px 8px;border-radius:4px;font-size:12px;display:none}
+#tagL{left:60px}#tagR{right:10px}
+#toggleSide{display:none}
+.hint{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;padding:1px 6px;border-radius:10px;font-size:11px;background:var(--bg);border:1px solid var(--border)}
+#net{font-size:11px}
+.boat{width:46px;height:46px;transition:transform .4s linear;filter:drop-shadow(0 0 2px #000) drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.boatlbl{position:absolute;top:46px;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.fish-ico{font-size:22px;line-height:22px;text-shadow:0 0 3px #000,0 0 6px #fff}
+#catchDlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:none;align-items:center;justify-content:center;padding:16px}
+#catchDlg .box{background:var(--panel);color:var(--text);border-radius:10px;padding:14px 16px;width:100%;max-width:380px;max-height:90vh;overflow:auto}
+#catchDlg label{display:block;font-size:12px;color:var(--muted);margin-top:8px}
+#catchDlg input,#catchDlg select,#catchDlg textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
+.det-ico.nv{opacity:.7;filter:grayscale(.35)}.det-ico .q{position:absolute;right:-6px;top:-6px;font:bold 11px system-ui;background:#ffcc00;color:#000;border-radius:7px;padding:0 3px;line-height:13px}
+.det-ico{position:relative;font-size:20px;line-height:20px;text-shadow:0 0 3px #000,0 0 6px #000}
+.leaflet-popup-content{font-size:13px}
+@media (max-width:700px){
+ #app{flex-direction:column}
+ #side{width:100%;height:46%;border-right:none;border-bottom:1px solid var(--border)}
+ #side.min{height:auto;max-height:52px;overflow:hidden}
+ #toggleSide{display:inline-block}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+  <div class="row" style="justify-content:space-between">
+    <h1>Embalse del Jándula</h1>
+    <span><a href="../inicio.html#elegir" class="badge" style="text-decoration:none;color:var(--text)">⇄ Embalses</a> <span id="net" class="badge">sin conexión</span> <button id="toggleSide">☰</button></span>
+  </div>
+  <p class="sub">Sierra de Andújar (Jaén). Ortofoto de 2005 con el embalse en sequía (fondo y cauce antiguo al descubierto) superpuesta con la ortofoto actual. Funciona <b>sin internet</b>.</p>
+
+  <h2>1. Capas</h2>
+  <div class="row" style="justify-content:space-between"><b>Embalse bajo (2005, sequía)</b><span id="opHistV"></span></div>
+  <input id="opHist" type="range" min="0" max="100" value="60">
+  <div class="row" style="justify-content:space-between"><b>Actual (PNOA)</b><span id="opNowV"></span></div>
+  <input id="opNow" type="range" min="0" max="100" value="100">
+  <div class="row">
+    <button id="swap">⇅ Poner la <span id="swapTxt">actual</span> encima</button>
+    <button id="fade">◐ Fundido</button>
+  </div>
+  <div class="row"><label><input type="checkbox" id="swipeChk"> Cortina</label></div>
+  <div class="row"><select id="yearSel" style="flex:1"><option value="">Foto antigua: la guardada (sin conexión)</option></select></div>
+  <div class="hint">Otros años del IGN (necesitan internet): útiles los de sequía, con el embalse bajo.</div>
+  <div class="row" style="justify-content:space-between"><label><input type="checkbox" id="showHs" checked> ⛰ Relieve sombreado</label><span id="hsV" class="hint"></span></div>
+  <input id="opHs" type="range" min="0" max="100" value="45">
+  <div class="row"><label><input type="checkbox" id="showIso" checked> Curvas de nivel / profundidad (cada 0,5 m)</label></div>
+  <h2>💧 Nivel del embalse</h2>
+  <div class="row"><label>Está al <input id="pct" type="number" min="0" max="100" step="1" inputmode="numeric" style="width:70px"> %</label><b id="cotaV"></b></div>
+  <div class="row"><label><input type="checkbox" id="showWater" checked> 🌊 Pintar el agua a ese nivel</label><span id="opWV" class="hint"></span></div>
+  <input id="opW" type="range" min="10" max="100" value="75">
+  <div class="row"><label><input type="checkbox" id="showLevel" checked> Orilla a ese nivel</label><label><input type="checkbox" id="onlySub"> Solo lo sumergido</label></div>
+  <div class="hint" id="lvlInfo">Escribe el % de llenado (lo publican cada semana, p. ej. en embalses.net) y verás la orilla, qué queda bajo el agua y a cuántos metros.</div>
+
+  <h2>2. Estructuras detectadas</h2>
+  <p class="hint" id="detInfo"></p>
+  <div class="row">
+    <label><input type="checkbox" id="showDet" checked> Mostrar</label>
+    <label><input type="checkbox" id="onlyWater" checked> Solo embalse lleno y orillas</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="onlyVer"> Solo verificadas ✔</label>
+    <label><input type="checkbox" id="showLines"> Caminos de 2005</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="showShore" checked> Contorno del embalse lleno (357 m)</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="showRocks" checked> 🪨 Piedras y rocas</label>
+    <label><input type="checkbox" id="showCliffs" checked> Cortados de la orilla</label>
+  </div>
+  <div class="row"><span class="hint" style="flex:1">Confianza mínima: <b id="confV"></b></span></div>
+  <input id="conf" type="range" min="0" max="100" value="30">
+  <div class="row"><select id="detType"><option value="">Todos los tipos</option></select></div>
+  <div class="list" id="detList"></div>
+  <div id="discBox" style="display:none;margin-top:8px">
+    <div class="row" style="justify-content:space-between"><b>Descartadas (<span id="discN">0</span>)</b><button id="restoreAll">↩ Restaurar todas</button></div>
+    <div class="list" id="discList"></div>
+  </div>
+  <p class="hint">Iconos con <b>?</b> y más claros = sin verificar (pueden ser parcelas o bancales). Sube la barra a 50% para ver solo las verificadas. «Embalse lleno» = todo lo que queda por debajo de la cota 357 m (MDT del IGN; la presa corona a 358 m), incluidas las colas de las reculas. Toca un icono para ver el tipo y las coordenadas. Si una detección es errónea, pulsa «Descartar» en su ficha.</p>
+
+  <h2>🌤 Tiempo, sol y luna</h2>
+  <div class="row"><input id="wxDate" type="date"><button id="wxGo">Actualizar</button></div>
+  <div id="sunMoon" class="hint" style="color:var(--text)"></div>
+  <div id="wx" class="hint" style="margin-top:6px"></div>
+
+  <h2>🎣 Sitios de pesca (terreno)</h2>
+  <p class="hint">Calculados con la altura del terreno del IGN y la ortofoto actual, sin IA: son objetivos. Sitios típicos de black bass. Los iconos aparecen al acercarte (zoom 14 o más).</p>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="puntas" checked> 🔺 Puntas</label><label><input type="checkbox" class="pz" data-k="colas" checked> 🎯 Colas de recula</label></div>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="islas" checked> 🏝 Islas</label><label><input type="checkbox" class="pz" data-k="lomas" checked> ⛰ Lomas sumergidas</label></div>
+  <div class="row"><label><input type="checkbox" class="pz" data-k="vegetacion" checked> 🌿 Vegetación inundable</label><label><input type="checkbox" class="pz" data-k="taludes"> Taludes 35-45°</label></div>
+  <div class="hint" id="pescaInfo"></div>
+
+  <h2>3. Mis marcas</h2>
+  <div class="row">
+    <select id="cat">
+      <option value="PTE">Puente</option><option value="CASA">Casa</option><option value="NAVE">Nave / corral</option>
+      <option value="IGL">Iglesia / ermita</option><option value="MURO">Muro / bancal</option><option value="POZO">Pozo / noria</option>
+      <option value="ARB">Arboleda</option><option value="OTRO">Otro</option>
+    </select>
+  </div>
+  <div class="row">
+    <button id="addWp">📍 Añadir punto</button>
+    <button id="addTrk">〰 Trazar camino</button>
+    <button id="endTrk" style="display:none" class="primary">Terminar</button>
+  </div>
+  <div class="hint" id="drawHint">Pulsa un botón y luego toca el mapa.</div>
+  <div class="list" id="wplist"></div>
+
+  <h2>🎣 Mis capturas</h2>
+  <div class="row">
+    <button id="catchHere" class="primary">🐟 Captura aquí (GPS)</button>
+    <button id="catchMap">📍 En el mapa</button>
+  </div>
+  <div class="hint" id="catchInfo">Guarda especie, peso, señuelo y profundidad donde has sacado un pez.</div>
+  <div class="row"><label><input type="checkbox" id="showCatch" checked> Mostrar capturas</label><button id="catchCsv">⬇ CSV</button></div>
+  <div class="list" id="catchList"></div>
+
+  <h2>4. Pasar a la Lowrance</h2>
+  <div class="row">
+    <button id="exp" class="primary">⬇ Exportar GPX</button>
+    <label class="hint" style="cursor:pointer"><input type="file" id="imp" accept=".gpx" style="display:none"><u>Importar GPX</u></label>
+  </div>
+  <p class="hint">Incluye las detecciones visibles (con el filtro actual), tus marcas y tus capturas (🐟 nombre «PEZ …»). Copia el .gpx a la SD (FAT32) → en la Elite FS: <b>Inicio → Archivos → SD → archivo → Importar</b>.</p>
+
+  <h2>Guardar para usar sin conexión</h2>
+  <div id="dlBox">
+    <div class="row"><button id="dlAll" class="primary">⬇ Descargar todo (≈140 MB)</button></div>
+    <progress id="dlProg" value="0" max="1" style="width:100%;display:none"></progress>
+    <p class="hint" id="dlInfo">Hazlo con wifi antes de salir. Guarda las dos fotos de todo el embalse en el móvil.</p>
+  </div>
+
+  <h2>🧭 Navegación y rastro</h2>
+  <div class="hint" id="navInfo">Toca cualquier icono del mapa y pulsa «Llévame aquí»: verás la línea, la distancia y el rumbo (también sin cobertura).</div>
+  <div class="row"><button id="navStop" style="display:none">✕ Quitar destino</button></div>
+  <div class="row"><label><input type="checkbox" id="trkOn" checked> Grabar mi rastro de hoy</label></div>
+  <div class="row"><button id="trkGpx">⬇ Rastro en GPX</button><button id="trkDel">Borrar rastro</button><span class="hint" id="trkInfo"></span></div>
+
+  <h2>💾 Copia de seguridad</h2>
+  <div class="row"><button id="bkSave">Guardar copia</button><label class="hint" style="cursor:pointer"><input type="file" id="bkLoad" accept=".json" style="display:none"><u>Recuperar una copia</u></label></div>
+  <div class="hint">Guarda en un archivo tus marcas, peces, descartes, rastros y ajustes, para pasarlos a otro móvil.</div>
+
+  <h2>En el barco</h2>
+  <div class="row"><button id="gps">🛰 Mi posición</button><label><input type="checkbox" id="follow" checked> Seguir el barco</label></div>
+  <div class="hint" id="coord"></div>
+  <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">⚙ Mi barco (nombre y colores)</summary>
+    <div class="row"><input id="boatName" type="text" placeholder="Nombre" style="flex:1"></div>
+    <div class="row"><label class="hint">Casco <input id="boatHull" type="color" value="#ffffff"></label><label class="hint">Franja <input id="boatStripe" type="color" value="#c0392b"></label><label class="hint">Cubierta <input id="boatDeck" type="color" value="#d9d2c3"></label></div>
+    <div id="boatPrev" style="height:56px;display:flex;align-items:center;gap:10px"></div>
+  </details>
+  <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
+</aside>
+<div id="catchDlg"><div class="box">
+  <h1 style="font-size:17px">🐟 Nueva captura</h1>
+  <div class="hint" id="cPos"></div>
+  <label>Especie<select id="cSp">
+    <option>Black bass</option><option>Siluro</option><option>Carpa</option><option>Lucioperca</option><option>Barbo</option>
+    <option>Pez gato</option><option>Perca</option><option>Lucio</option><option>Alburno</option><option>Otra</option></select></label>
+  <div class="row" style="gap:8px">
+    <label style="flex:1">Peso (kg)<input id="cKg" type="number" step="0.01" min="0" inputmode="decimal"></label>
+    <label style="flex:1">Longitud (cm)<input id="cCm" type="number" step="1" min="0" inputmode="numeric"></label>
+  </div>
+  <div class="row" style="gap:8px">
+    <label style="flex:1">Profundidad (m)<input id="cDep" type="number" step="0.1" min="0" inputmode="decimal"></label>
+    <label style="flex:1">Nº peces<input id="cN" type="number" step="1" min="1" value="1" inputmode="numeric"></label>
+  </div>
+  <label>Señuelo / cebo<input id="cLure" type="text" list="lures"></label>
+  <datalist id="lures"><option>Vinilo</option><option>Crankbait</option><option>Spinnerbait</option><option>Jig</option><option>Popper</option><option>Jerkbait</option><option>Cucharilla</option><option>Boilie</option><option>Maíz</option><option>Lombriz</option><option>Pellet</option></datalist>
+  <label>Nota<textarea id="cNote" rows="2" placeholder="estructura, agua, viento…"></textarea></label>
+  <div class="row" style="justify-content:flex-end;margin-top:10px">
+    <button id="cDel" style="display:none;color:var(--danger)">Borrar</button>
+    <button id="cCancel">Cancelar</button><button id="cSave" class="primary">Guardar</button>
+  </div>
+</div></div>
+<div id="map">
+  <button id="fishBtn" title="Apuntar pez aquí" style="position:absolute;right:12px;bottom:90px;z-index:900;width:64px;height:64px;border-radius:32px;border:2px solid #fff;background:#0a6ebd;color:#fff;font-size:18px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5)">+ 🐟</button>
+  <div id="toast" style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:950;background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:18px;font-size:14px;display:none"></div>
+  <div id="navBox" style="position:absolute;left:10px;top:84px;z-index:900;background:rgba(0,0,0,.72);color:#fff;padding:6px 10px;border-radius:8px;font:bold 15px system-ui;display:none"></div>
+  <div id="swipe"></div>
+  <div class="tag" id="tagL">Antigua</div>
+  <div class="tag" id="tagR">Actual</div>
+</div>
+</div>
+
+<script>
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const DET = window.DETECCIONES || {meta:{}, puntos:[], lineas:[]};
+const META = DET.meta || {};
+const BOUNDS = L.latLngBounds(META.bounds || [[41.12,-0.40],[41.45,0.20]]);
+const MAXNATIVE = META.maxNative || 17;
+
+// ---------- Capa local con recurso a zoom inferior cuando falta la tesela ----------
+const LocalTiles = L.GridLayer.extend({
+  initialize(dir, opts){ this._dir = dir; L.setOptions(this, opts); },
+  createTile(c, done){
+    const canvas = document.createElement('canvas'); const s = this.getTileSize(); canvas.width = s.x; canvas.height = s.y;
+    const ctx = canvas.getContext('2d');
+    const z0 = Math.min(c.z, MAXNATIVE);
+    const tryZ = z => {
+      if (z < 11){ done(null, canvas); return; }
+      const f = Math.pow(2, c.z - z), x = Math.floor(c.x / f), y = Math.floor(c.y / f);
+      const img = new Image();
+      img.onload = () => {
+        const sub = 256 / f, sx = (c.x - x*f) * sub, sy = (c.y - y*f) * sub;
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, sx, sy, sub, sub, 0, 0, s.x, s.y); done(null, canvas);
+      };
+      img.onerror = () => tryZ(z - 1);
+      img.src = `tiles/${this._dir}/${z}/${x}/${y}.jpg`;
+    };
+    tryZ(z0);
+    return canvas;
+  }
+});
+
+const STKEY='jd';
+try{ localStorage.setItem('btLast', JSON.stringify(STKEY==='jd'?'jandula/index.html':'index.html')); }catch(e){}
+const saved = store.get('jdView', null);
+const map = L.map('map', {maxZoom:19, minZoom:11, maxBounds:BOUNDS.pad(0.05)});
+if (saved && BOUNDS.contains([saved[0],saved[1]])) map.setView([saved[0],saved[1]], saved[2]); else map.setView([38.29,-3.945], 13);
+map.on('moveend', ()=>{ const c = map.getCenter(); store.set('jdView',[c.lat,c.lng,map.getZoom()]); });
+map.attributionControl.addAttribution('© IGN');
+map.createPane('now'); map.createPane('hist');
+const now = new LocalTiles('now', {pane:'now', bounds:BOUNDS, maxZoom:19}).addTo(map);
+const hist = new LocalTiles('antigua', {pane:'hist', bounds:BOUNDS, maxZoom:19}).addTo(map);
+
+// ---------- Transparencias ----------
+let swipeX = null, histOnTop = store.get('jdTop', true);
+const opHist = document.getElementById('opHist'), opNow = document.getElementById('opNow'), swipeChk = document.getElementById('swipeChk');
+const swipe = document.getElementById('swipe'), tagL = document.getElementById('tagL'), tagR = document.getElementById('tagR');
+opHist.value = store.get('jdOpH', 60); opNow.value = store.get('jdOpN', 100);
+opHist.oninput = opNow.oninput = ()=>{ store.set('jdOpH', +opHist.value); store.set('jdOpN', +opNow.value); applyMode(); };
+swipeChk.onchange = applyMode;
+document.getElementById('swap').onclick = ()=>{ histOnTop = !histOnTop; store.set('jdTop', histOnTop); applyMode(); };
+document.getElementById('fade').onclick = ()=>{ const t = histOnTop ? opHist : opNow; t.value = +t.value > 50 ? 0 : 100; t.oninput(); };
+function applyMode(){
+  const ph = map.getPane('hist'), pn = map.getPane('now');
+  const top = histOnTop ? ph : pn, bottom = histOnTop ? pn : ph;
+  top.style.zIndex = 250; bottom.style.zIndex = 240;
+  ph.style.opacity = opHist.value/100; pn.style.opacity = opNow.value/100;
+  document.getElementById('opHistV').textContent = opHist.value+'%';
+  document.getElementById('opNowV').textContent = opNow.value+'%';
+  document.getElementById('swapTxt').textContent = histOnTop ? 'actual' : 'antigua';
+  const size = map.getSize(); if (swipeX === null || swipeX > size.x) swipeX = size.x/2;
+  const sw = swipeChk.checked;
+  swipe.style.display = tagL.style.display = tagR.style.display = sw ? 'block':'none';
+  tagL.textContent = histOnTop ? 'Antigua' : 'Actual'; tagR.textContent = histOnTop ? 'Actual' : 'Antigua';
+  bottom.style.clip = '';
+  if (sw){
+    swipe.style.left = swipeX+'px';
+    const nw = map.containerPointToLayerPoint([0,0]), se = map.containerPointToLayerPoint(size);
+    const cx = map.containerPointToLayerPoint([swipeX,0]).x;
+    top.style.clip = `rect(${nw.y}px, ${cx}px, ${se.y}px, ${nw.x}px)`;
+  } else top.style.clip = '';
+}
+map.on('move zoom resize', applyMode); applyMode();
+(function(){ let drag=false;
+  swipe.addEventListener('pointerdown', e=>{drag=true; map.dragging.disable(); swipe.setPointerCapture(e.pointerId);});
+  swipe.addEventListener('pointermove', e=>{ if(!drag) return; const r = map.getContainer().getBoundingClientRect(); swipeX = Math.max(0,Math.min(r.width,e.clientX-r.left)); applyMode(); });
+  swipe.addEventListener('pointerup', ()=>{drag=false; map.dragging.enable();});
+})();
+
+// ---------- Utilidades ----------
+const TIPOS = {CASA:['🏠','Casa / masía'],NAVE:['🏚','Nave'],CORRAL:['🐑','Corral / paridera'],IGL:['⛪','Iglesia / ermita'],PTE:['🌉','Puente'],
+  PRESA:['🚧','Presa / azud'],MURO:['🧱','Muro / bancal'],POZO:['💧','Pozo / noria'],ERA:['⭕','Era'],MOLINO:['⚙️','Molino'],RUINA:['🏛','Ruina'],
+  ESTACION:['🚉','Estación'],ARB:['🌳','Arboleda'],ROCA:['🪨','Piedra / roca'],AFLORAMIENTO:['⛰️','Afloramiento rocoso'],MAJANO:['🪨','Montón de piedras'],OTRO:['❗','Otro']};
+const LINEAS = {CAMINO:['#ffcc00','Camino'],CARRETERA:['#ff7a00','Carretera'],TREN:['#ff3b3b','Vía de tren'],ACEQUIA:['#36c5ff','Acequia']};
+const ico = t => (TIPOS[t]||TIPOS.OTRO)[0], nom = t => (TIPOS[t]||TIPOS.OTRO)[1];
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function dms(v, pos, neg){ const a=Math.abs(v), d=Math.floor(a), m=(a-d)*60; return `${d}°${m.toFixed(3)}'${v>=0?pos:neg}`; }
+const fmt = (la,lo) => `${la.toFixed(6)}, ${lo.toFixed(6)}<br>${dms(la,'N','S')} ${dms(lo,'E','W')}`;
+const divIcon = (t,nv) => L.divIcon({className:'', html:`<div class="det-ico${nv?' nv':''}">${ico(t)}${nv?'<span class="q">?</span>':''}</div>`, iconSize:[22,22], iconAnchor:[11,11]});
+
+// ---------- Detecciones ----------
+let discarded = new Set(store.get('jdDiscard', []));
+const detLayer = L.layerGroup().addTo(map);
+const onlyVer = document.getElementById('onlyVer'), showLines = document.getElementById('showLines');
+const showDet = document.getElementById('showDet'), onlyWater = document.getElementById('onlyWater'), conf = document.getElementById('conf'), detType = document.getElementById('detType');
+const types = [...new Set(DET.puntos.map(p=>p.tipo))].sort();
+types.forEach(t=>detType.insertAdjacentHTML('beforeend',`<option value="${t}">${ico(t)} ${nom(t)} (${DET.puntos.filter(p=>p.tipo===t).length})</option>`));
+document.getElementById('detInfo').textContent = `${DET.puntos.filter(p=>p.bajo_agua||p.orilla).length} estructuras de 2005 en el embalse y sus orillas: ${DET.puntos.filter(p=>(p.bajo_agua||p.orilla)&&p.verificado&&!p.dudosa).length} verificadas ✔ y ${DET.puntos.filter(p=>(p.bajo_agua||p.orilla)&&(p.dudosa||!p.verificado)).length} dudosas (?). ${DET.lineas.length} tramos de caminos sumergidos y ${(META.cortados||[]).length} cortados en la orilla.`;
+// contorno del embalse lleno
+const ROCAS = new Set(['ROCA','AFLORAMIENTO','MAJANO']);
+const showRocks = document.getElementById('showRocks'); showRocks.checked = store.get('jdRocks', true);
+showRocks.onchange = ()=>{ store.set('jdRocks', showRocks.checked); renderDet(); };
+// cortados (pendiente ≥45° junto a la orilla, calculado con el MDT05 del IGN)
+const cliffs = L.layerGroup();
+(META.cortados||[]).forEach(l=>L.polyline(l,{color:'#ff5a1f',weight:4,opacity:.9,lineCap:'round'}).bindTooltip('Cortado / pared de roca en la orilla (pendiente ≥45°)').addTo(cliffs));
+const showCliffs = document.getElementById('showCliffs'); showCliffs.checked = store.get('jdCliffs', true);
+const updCliffs = ()=>{ store.set('jdCliffs', showCliffs.checked); showCliffs.checked ? cliffs.addTo(map) : map.removeLayer(cliffs); };
+showCliffs.onchange = updCliffs; updCliffs();
+// ---------- Relieve sombreado ----------
+map.createPane('relieve'); const rp = map.getPane('relieve'); rp.style.zIndex = 260; rp.style.mixBlendMode = 'multiply'; rp.style.pointerEvents='none';
+const relieve = new LocalTiles('relieve', {pane:'relieve', bounds:BOUNDS, maxZoom:19});
+const opHs = document.getElementById('opHs'), showHs = document.getElementById('showHs');
+opHs.value = store.get(STKEY+'Hs', 45); showHs.checked = store.get(STKEY+'HsOn', true);
+const updHs = ()=>{ store.set(STKEY+'Hs', +opHs.value); store.set(STKEY+'HsOn', showHs.checked); rp.style.opacity = opHs.value/100; document.getElementById('hsV').textContent = opHs.value+'%'; showHs.checked ? relieve.addTo(map) : map.removeLayer(relieve); };
+opHs.oninput = updHs; showHs.onchange = updHs; updHs();
+
+// ---------- Nivel del embalse ----------
+const CV = META.curva, ISO = META.isolineas || {};
+const pctIn = document.getElementById('pct'), showLevel = document.getElementById('showLevel'), onlySub = document.getElementById('onlySub');
+let H = null; const lvlLayer = L.layerGroup().addTo(map);
+map.createPane('agua'); map.getPane('agua').style.zIndex = 255;
+const waterLayer = L.layerGroup().addTo(map), AGUA = META.agua || {};
+const showWater = document.getElementById('showWater'), opW = document.getElementById('opW');
+showWater.checked = store.get(STKEY+'WaterOn', true); opW.value = store.get(STKEY+'WaterOp', 75);
+const FONDO = META.fondo;
+let rasterOK = location.protocol.startsWith('http') && !!FONDO;
+const AguaRaster = L.GridLayer.extend({
+  createTile(c, done){
+    const cv=document.createElement('canvas'); cv.width=cv.height=256; const ctx=cv.getContext('2d');
+    if (H===null){ setTimeout(()=>done(null,cv),0); return cv; }
+    const tryZ = z=>{
+      if (z<11){ done(null,cv); return; }
+      const f=Math.pow(2,c.z-z), x=Math.floor(c.x/f), y=Math.floor(c.y/f), img=new Image();
+      img.onload=()=>{
+        try{
+          const sub=256/f, sx=(c.x-x*f)*sub, sy=(c.y-y*f)*sub;
+          ctx.imageSmoothingEnabled=false; ctx.drawImage(img,sx,sy,sub,sub,0,0,256,256);
+          const im=ctx.getImageData(0,0,256,256), dpx=im.data, k=253/(FONDO.L-FONDO.H0);
+          for(let i=0;i<dpx.length;i+=4){
+            const v=dpx[i]; if(!v){ dpx[i+3]=0; continue; }
+            const zz=FONDO.H0+(v-1)/k, dep=H-zz;
+            if (dep<=0){
+              if (zz < FONDO.W){ const u=Math.min(1,(-dep)/15); dpx[i]=Math.round(196-40*u); dpx[i+1]=Math.round(172-42*u); dpx[i+2]=Math.round(132-40*u); dpx[i+3]=255; }  // fondo que queda en seco (las fotos lo muestran con agua)
+              else dpx[i+3]=0;
+              continue; }
+            const t=Math.min(1,dep/25);                     // de claro (somero) a oscuro (25 m o más)
+            dpx[i]=Math.round(86-75*t); dpx[i+1]=Math.round(170-109*t); dpx[i+2]=Math.round(220-128*t); dpx[i+3]=255;
+          }
+          ctx.putImageData(im,0,0);
+        }catch(e){ rasterOK=false; ctx.clearRect(0,0,256,256); setTimeout(drawWater,0); }
+        done(null,cv);
+      };
+      img.onerror=()=>tryZ(z-1);
+      img.src=`tiles/fondo/${z}/${x}/${y}.png`;
+    };
+    tryZ(Math.min(c.z,16)); return cv;
+  }
+});
+const aguaR = new AguaRaster({pane:'agua', bounds:BOUNDS, maxZoom:19});
+function drawWater(){
+  waterLayer.clearLayers(); document.getElementById('opWV').textContent = opW.value+'%';
+  store.set(STKEY+'WaterOn', showWater.checked); store.set(STKEY+'WaterOp', +opW.value);
+  map.getPane('agua').style.opacity = opW.value/100;
+  if (H===null || !showWater.checked){ map.removeLayer(aguaR); return; }
+  if (rasterOK){ if (!map.hasLayer(aguaR)) aguaR.addTo(map); else aguaR.redraw(); return; }
+  map.removeLayer(aguaR);
+  const ks = Object.keys(AGUA).map(Number).sort((a,b)=>a-b); if (!ks.length) return;
+  const ok = ks.filter(x=>x<=H+0.01), k = (ok.length ? ok[ok.length-1] : ks[0]).toFixed(2);
+  const bajo = !ok.length;
+  (AGUA[k]||[]).forEach(rings=>L.polygon(rings,{pane:'agua',stroke:false,fillColor:'#1d5e86',fillOpacity:bajo?0.6:1,interactive:false}).addTo(waterLayer));
+}
+opW.oninput = drawWater;
+const cotaFromPct = p => CV.H0 + (CV.L-CV.H0)*Math.pow(Math.max(0,Math.min(100,p))/100, 1/CV.k);
+function estado(z,ze){
+  if (H===null) return '';
+  if (z==null && ze!=null){ const d=H-ze; return d>0 ? `<br>💧 <b>Bajo el agua</b>, ≈ ${d.toFixed(0)} m de profundidad <i>(fondo estimado)</i>` : `<br>☀️ <b>En seco</b> a este nivel <i>(fondo estimado)</i>`; }
+  if (z==null) return H>=CV.W ? `<br>💧 <b>Bajo el agua</b>, más de ${(H-CV.W).toFixed(1)} m de profundidad` : `<br>Con el agua a ${H.toFixed(1)} m: profundidad desconocida (fondo no medido)`;
+  const d = H - z;
+  return d>0 ? `<br>💧 <b>Bajo el agua</b>, ≈ ${d.toFixed(1)} m de profundidad` : `<br>☀️ <b>En seco</b>, ${(-d).toFixed(1)} m por encima del agua`;
+}
+function sumergido(z,ze){ return H===null || (z==null ? (ze!=null ? H>ze : H>=CV.W) : H>z); }
+function drawLevel(){
+  lvlLayer.clearLayers();
+  const v = parseFloat(pctIn.value);
+  if (isNaN(v)){ H=null; document.getElementById('cotaV').textContent=''; drawWater(); renderDet(); return; }
+  H = cotaFromPct(v); store.set(STKEY+'Pct', v);
+  document.getElementById('cotaV').textContent = `→ cota ≈ ${H.toFixed(1)} m`;
+  let key=null, note='';
+  if (H >= CV.L) key='lleno';
+  else { const ks=Object.keys(ISO).map(Number).sort((a,b)=>a-b); const ok=ks.filter(x=>x<=H+0.01); key = ok.length ? ok[ok.length-1].toFixed(1) : null;
+    if (!key){ key = ks[0].toFixed(1); note = `Por debajo de ${CV.W} m el fondo es <b>estimado</b> (ajustado a la capacidad oficial): orilla y profundidades aproximadas.`; } }
+  if (showLevel.checked && !note){
+    const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
+    (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));
+  }
+  drawIso(); drawWater();
+  document.getElementById('lvlInfo').innerHTML = `Embalse al ${v}% → agua a ≈ ${H.toFixed(1)} m (lleno ${CV.L} m). ${note} Cálculo aproximado con la capacidad oficial y el MDT del IGN (±0,5 m).`;
+  renderDet();
+}
+// curvas de nivel (isolíneas del MDT cada 0,5 m) con la profundidad al nivel indicado
+const isoLayer = L.layerGroup(); const showIso = document.getElementById('showIso');
+function drawIso(){
+  isoLayer.clearLayers(); if (!showIso.checked){ map.removeLayer(isoLayer); return; }
+  Object.keys(ISO).forEach(k=>{
+    const z=+k, d = H===null ? null : H - z;
+    const col = d===null ? '#7fdbff' : d>0 ? `hsl(205,90%,${Math.max(30,70-d*8)}%)` : '#d4a373';
+    const tip = d===null ? `Curva de nivel ${z} m` : d>0 ? `Curva ${z} m · ${d.toFixed(1)} m de profundidad` : `Curva ${z} m · en seco (${(-d).toFixed(1)} m sobre el agua)`;
+    ISO[k].forEach(c=>L.polyline(c.concat([c[0]]),{color:col,weight:1,opacity:.8}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
+  });
+  const IE = META.isobatas_est || {};
+  Object.keys(IE).forEach(k=>{
+    const z=+k, d = H===null ? null : H - z; if (d!==null && d<=0) return;
+    const col = d===null ? '#9ad0f5' : `hsl(205,90%,${Math.max(22,70-d*1.6)}%)`;
+    const tip = d===null ? `Isobata estimada ${z} m` : `Isobata estimada · ${d.toFixed(0)} m de profundidad`;
+    IE[k].forEach(c=>L.polyline(c,{color:col,weight:1,opacity:.75,dashArray:'5 4'}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
+  });
+  isoLayer.addTo(map);
+}
+showIso.checked = store.get(STKEY+'Iso', true); showIso.onchange = ()=>{ store.set(STKEY+'Iso', showIso.checked); drawIso(); };
+pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = drawLevel; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
+
+// ---------- Sitios de pesca calculados (sin IA) ----------
+const PZ = META.pesca || {};
+const PZI = {puntas:['🔺','Punta (saliente de la orilla rodeado de agua)','#ff3b30'], colas:['🎯','Cola de recula (entrada del arroyo)','#ffcc00'],
+  islas:['🏝','Isla con el embalse lleno','#34c759'], lomas:['⛰','Loma que queda sumergida con el embalse lleno','#af52de']};
+const pzLayers = {};
+const smallIcon = e => L.divIcon({className:'', html:`<div style="font-size:15px;line-height:15px;text-shadow:0 0 3px #000">${e}</div>`, iconSize:[16,16], iconAnchor:[8,8]});
+Object.keys(PZI).forEach(k=>{
+  const g = L.layerGroup(); pzLayers[k]=g;
+  (PZ[k]||[]).forEach(it=>{ const ll = it.p || it; L.marker(ll,{icon:smallIcon(PZI[k][0])}).bindPopup(()=>`<b>${PZI[k][0]} ${PZI[k][1]}</b><br>${fmt(ll[0],ll[1])}${it.area?`<br>Superficie ≈ ${it.area} m²`:''}${it.p?estado(it.z,it.ze):''}`).addTo(g); });
+});
+pzLayers.vegetacion = L.layerGroup();
+(PZ.vegetacion||[]).forEach(v=>L.polygon(v.p,{color:'#2ecc40',weight:1,fillOpacity:.35}).bindPopup(()=>`<b>🌿 Vegetación inundable</b><br>Matorral o árboles que quedan bajo el agua con el embalse lleno<br>≈ ${v.area} m²`).addTo(pzLayers.vegetacion));
+pzLayers.taludes = L.layerGroup();
+(PZ.taludes||[]).forEach(l=>L.polyline(l,{color:'#ffb300',weight:3,opacity:.85,dashArray:'4 4'}).bindTooltip('Talud empinado (35-45°) en la orilla').addTo(pzLayers.taludes));
+document.querySelectorAll('.pz').forEach(cb=>{
+  const k = cb.dataset.k; cb.checked = store.get(STKEY+'pz_'+k, cb.checked);
+  const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); const vis = cb.checked && (['vegetacion','taludes'].includes(k) || map.getZoom()>=14); vis ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
+  map.on('zoomend', upd);
+  cb.onchange = upd; upd();
+});
+drawLevel(); if (H===null) drawIso();
+// ---------- Sol, luna (cálculo astronómico local, sin internet) y tiempo (Open-Meteo) ----------
+const AST = (()=>{
+  const rad=Math.PI/180, dayMs=864e5, J1970=2440588, J2000=2451545, e=rad*23.4397;
+  const toDays=d=>d.valueOf()/dayMs-0.5+J1970-J2000;
+  const ra=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l));
+  const dec=(l,b)=>Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l));
+  const alt=(H,phi,d)=>Math.asin(Math.sin(phi)*Math.sin(d)+Math.cos(phi)*Math.cos(d)*Math.cos(H));
+  const sid=(d,lw)=>rad*(280.16+360.9856235*d)-lw;
+  const sun=d=>{const M=rad*(357.5291+0.98560028*d),C=rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M)),L=M+C+rad*102.9372+Math.PI;return{dec:dec(L,0),ra:ra(L,0)};};
+  const moon=d=>{const L=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),F=rad*(93.272+13.22935*d),l=L+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(F);return{ra:ra(l,b),dec:dec(l,b),dist:385001-20905*Math.cos(M)};};
+  const altOf=(f,date,lat,lng)=>{const d=toDays(date),c=f(d);return alt(sid(d,rad*-lng)-c.ra,rad*lat,c.dec)/rad;};
+  const illum=date=>{const d=toDays(date),s=sun(d),m=moon(d),sd=149598000;
+    const phi=Math.acos(Math.sin(s.dec)*Math.sin(m.dec)+Math.cos(s.dec)*Math.cos(m.dec)*Math.cos(s.ra-m.ra));
+    const inc=Math.atan2(sd*Math.sin(phi),m.dist-sd*Math.cos(phi));
+    const ang=Math.atan2(Math.cos(s.dec)*Math.sin(s.ra-m.ra),Math.sin(s.dec)*Math.cos(m.dec)-Math.cos(s.dec)*Math.sin(m.dec)*Math.cos(s.ra-m.ra));
+    return {frac:(1+Math.cos(inc))/2, phase:0.5+0.5*inc*(ang<0?-1:1)/Math.PI};};
+  function day(date,lat,lng){   // muestreo cada 5 min del día local
+    const t0=new Date(date); t0.setHours(0,0,0,0); const S=[],Mo=[];
+    for(let i=0;i<=288;i++){const t=new Date(t0.getTime()+i*3e5); S.push([t,altOf(sun,t,lat,lng)]); Mo.push([t,altOf(moon,t,lat,lng)]);}
+    const cross=(A,h)=>{const up=[],dn=[];for(let i=1;i<A.length;i++){const a=A[i-1][1]-h,b=A[i][1]-h;if(a<0&&b>=0)up.push(A[i][0]);if(a>=0&&b<0)dn.push(A[i][0]);}return{up,dn};};
+    const ext=(A,mx)=>A.reduce((m,x)=>(mx?x[1]>m[1]:x[1]<m[1])?x:m)[0];
+    return {sun:cross(S,-0.833), moon:cross(Mo,0.133), noon:ext(S,true), transit:ext(Mo,true), under:ext(Mo,false), il:illum(new Date(t0.getTime()+432e5))};
+  }
+  return {day};
+})();
+const wxDate = document.getElementById('wxDate'); wxDate.value = new Date().toISOString().slice(0,10);
+const CEN = BOUNDS.getCenter();
+const hm = t => t ? t.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '—';
+const fase = p => p<0.03||p>0.97?'🌑 Luna nueva':p<0.22?'🌒 Creciente':p<0.28?'🌓 Cuarto creciente':p<0.47?'🌔 Gibosa creciente':p<0.53?'🌕 Luna llena':p<0.72?'🌖 Gibosa menguante':p<0.78?'🌗 Cuarto menguante':'🌘 Menguante';
+function drawSunMoon(){
+  const d = new Date(wxDate.value+'T12:00:00'), r = AST.day(d, CEN.lat, CEN.lng);
+  const win = (t,m)=> `${hm(new Date(t.getTime()-m*6e4))}–${hm(new Date(t.getTime()+m*6e4))}`;
+  const d0=new Date(d); d0.setHours(0,0,0,0); const d1=d0.getTime()+864e5, LD=744*6e4;   // día lunar/2 ≈ 12 h 24 min
+  const under = [r.transit.getTime()+LD, r.transit.getTime()-LD].map(t=>new Date(t)).find(t=>t>=d0&&t<d1);
+  const may = [r.transit, under].filter(Boolean).sort((a,b)=>a-b).map(t=>win(t,60)).join(' y ');
+  const men = [...r.moon.up, ...r.moon.dn].sort((a,b)=>a-b).map(t=>win(t,30)).join(' y ') || '—';
+  document.getElementById('sunMoon').innerHTML =
+   `☀️ Sale ${hm(r.sun.up[0])} · se pone ${hm(r.sun.dn[0])} · mediodía ${hm(r.noon)}<br>`+
+   `${fase(r.il.phase)} (${Math.round(r.il.frac*100)}% iluminada) · sale ${hm(r.moon.up[0])} · se pone ${hm(r.moon.dn[0])}<br>`+
+   `🎣 Solunar — periodos mayores: <b>${may}</b>; menores: ${men}`;
+}
+const dirTxt = g => ['N','NE','E','SE','S','SO','O','NO'][Math.round(g/45)%8];
+async function drawWx(){
+  const el = document.getElementById('wx'), key = STKEY+'wx_'+wxDate.value;
+  const show = j=>{
+    const h=j.hourly, now=new Date(), rows=[];
+    for(let i=0;i<h.time.length;i+=3){
+      const hh=h.time[i].slice(11,16);
+      rows.push(`<tr><td>${hh}</td><td><span style="display:inline-block;transform:rotate(${h.wind_direction_10m[i]+180}deg)">⬆</span> ${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (${Math.round(h.wind_gusts_10m[i])})</td><td>${Math.round(h.pressure_msl[i])}</td><td>${Math.round(h.temperature_2m[i])}°</td><td>${h.cloud_cover[i]}%</td><td>${h.precipitation[i]||''}</td></tr>`);
+    }
+    const p=h.pressure_msl, tr=p[p.length-1]-p[0];
+    el.innerHTML = `Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`+
+      `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px"><tr><th>h</th><th>Viento km/h (racha)</th><th>hPa</th><th>T</th><th>Nub.</th><th>mm</th></tr>${rows.join('')}</table>`+
+      `<div class="hint">Previsión de Open-Meteo para el centro del embalse${j._cache?' (guardada, sin conexión)':''}.</div>`;
+  };
+  try{
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,precipitation&wind_speed_unit=kmh&timezone=Europe%2FMadrid&start_date=${wxDate.value}&end_date=${wxDate.value}`;
+    const r=await fetch(u); if(!r.ok) throw new Error(r.status); const j=await r.json(); store.set(key,j); show(j);
+  }catch(e){ const c=store.get(key,null); if(c){c._cache=true; show(c);} else el.textContent='Sin conexión: el viento y la presión necesitan internet (el sol y la luna funcionan siempre).'; }
+}
+wxDate.onchange = ()=>{ drawSunMoon(); drawWx(); }; document.getElementById('wxGo').onclick = ()=>{ drawSunMoon(); drawWx(); };
+drawSunMoon(); drawWx();
+document.getElementById('pescaInfo').textContent = `${(PZ.puntas||[]).length} puntas · ${(PZ.colas||[]).length} colas de recula · ${(PZ.islas||[]).length} islas · ${(PZ.lomas||[]).length} lomas · ${(PZ.vegetacion||[]).length} manchas de vegetación · ${(PZ.taludes||[]).length} taludes.`;
+const shore = L.layerGroup();
+(META.contorno||[]).forEach(c=>L.polygon(c,{color:'#00e5ff',weight:1.5,opacity:.9,fill:false,interactive:false}).addTo(shore));
+const showShore = document.getElementById('showShore');
+showShore.checked = store.get('jdShore', true);
+const updShore = ()=>{ store.set('jdShore', showShore.checked); showShore.checked ? shore.addTo(map) : map.removeLayer(shore); };
+showShore.onchange = updShore; updShore();
+[showDet,onlyWater,detType,onlyVer,showLines].forEach(e=>e.onchange=renderDet); conf.oninput = renderDet;
+function visibleDet(){
+  const c = conf.value/100;
+  return {
+    puntos: DET.puntos.filter(p=>!discarded.has(p.id) && (!onlyWater.checked||p.bajo_agua||p.orilla) && (showRocks.checked||!ROCAS.has(p.tipo)) && (!onlyVer.checked||(p.verificado&&!p.dudosa)) && (!document.getElementById('onlySub').checked||sumergido(p.z,p.ze)) && p.confianza>=c && (!detType.value||p.tipo===detType.value)),
+    lineas: showLines.checked ? DET.lineas.filter(l=>!discarded.has(l.id) && (!onlyWater.checked||l.bajo_agua) && !detType.value) : []
+  };
+}
+function renderDet(){
+  document.getElementById('confV').textContent = conf.value+'%';
+  renderDisc(); detLayer.clearLayers(); const list = document.getElementById('detList'); list.innerHTML='';
+  if (!showDet.checked) return;
+  const v = visibleDet();
+  v.lineas.forEach(l=>{
+    const [col,n] = LINEAS[l.tipo]||LINEAS.CAMINO;
+    L.polyline(l.puntos,{color:col,weight:3,opacity:.9,dashArray:'6 4'}).addTo(detLayer)
+      .bindPopup(()=>`<b>${n} de 2005</b>${l.bajo_agua?' · bajo el agua':''}<br>${l.puntos.length} puntos<br><button onclick="discard('${l.id}')">Descartar</button>`);
+  });
+  v.puntos.forEach(p=>{
+    L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado||p.dudosa)}).addTo(detLayer)
+      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto de 2005)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${estado(p.z,p.ze)}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
+  });
+  v.puntos.slice(0,400).forEach(p=>{
+    const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.dudosa?' ?':p.verificado?' ✔':' ?'}</span>`;
+    d.onclick = ()=>{ map.setView([p.lat,p.lon], 18); collapseOnMobile(); }; list.appendChild(d);
+  });
+}
+window.discard = id => { discarded.add(id); store.set('jdDiscard',[...discarded]); map.closePopup(); renderDet(); };
+window.restore = id => { discarded.delete(id); store.set('jdDiscard',[...discarded]); renderDet(); };
+document.getElementById('restoreAll').onclick = ()=>{ if(confirm('¿Restaurar todas las descartadas?')){ discarded.clear(); store.set('jdDiscard',[]); renderDet(); } };
+function renderDisc(){
+  const box = document.getElementById('discBox'), list = document.getElementById('discList');
+  box.style.display = discarded.size ? 'block' : 'none'; document.getElementById('discN').textContent = discarded.size; list.innerHTML='';
+  [...discarded].forEach(id=>{
+    const p = DET.puntos.find(q=>q.id===id), l = p ? null : DET.lineas.find(q=>q.id===id);
+    const d = document.createElement('div');
+    d.innerHTML = (p ? `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)}` : `〰 ${id} · camino`) + ` <button class="restore" style="float:right;padding:0 6px">↩ Restaurar</button>`;
+    d.onclick = ()=>{ if(p) map.setView([p.lat,p.lon],18); else if(l) map.fitBounds(l.puntos); };
+    d.querySelector('.restore').onclick = ev=>{ ev.stopPropagation(); restore(id); if(p) map.setView([p.lat,p.lon],18); };
+    list.appendChild(d);
+  });
+}
+renderDet();
+
+// ---------- Marcas propias ----------
+let data = store.get('jdMarks', {wpts:[], trks:[]});
+const marks = L.layerGroup().addTo(map);
+function save(){ store.set('jdMarks', data); renderMarks(); }
+function renderMarks(){
+  marks.clearLayers(); const list = document.getElementById('wplist'); list.innerHTML='';
+  data.wpts.forEach((w,i)=>{
+    L.marker([w.lat,w.lon],{icon:divIcon(w.cat),draggable:true}).bindPopup(`<b>${esc(w.name)}</b><br>${fmt(w.lat,w.lon)}`).addTo(marks)
+      .on('dragend',e=>{const p=e.target.getLatLng(); w.lat=p.lat; w.lon=p.lng; save();});
+    const d = document.createElement('div'); d.innerHTML = `${ico(w.cat)} ${esc(w.name)}<button class="del">✕</button>`;
+    d.onclick = ()=>map.setView([w.lat,w.lon],18);
+    d.querySelector('.del').onclick = ev=>{ev.stopPropagation(); data.wpts.splice(i,1); save();};
+    list.appendChild(d);
+  });
+  data.trks.forEach((t,i)=>{
+    L.polyline(t.pts,{color:'#00ff88',weight:4}).bindTooltip(t.name).addTo(marks);
+    const d = document.createElement('div'); d.innerHTML = `〰 ${esc(t.name)}<button class="del">✕</button>`;
+    d.onclick = ()=>map.fitBounds(t.pts);
+    d.querySelector('.del').onclick = ev=>{ev.stopPropagation(); data.trks.splice(i,1); save();};
+    list.appendChild(d);
+  });
+}
+renderMarks();
+let draw=null, cur=null, curLine=null;
+const hint = document.getElementById('drawHint'), endBtn = document.getElementById('endTrk'), catSel = document.getElementById('cat');
+document.getElementById('addWp').onclick = ()=>{ draw='wp'; hint.textContent='Toca el mapa donde está la estructura.'; collapseOnMobile(); };
+document.getElementById('addTrk').onclick = ()=>{ draw='trk'; cur=[]; curLine=L.polyline([],{color:'#00ff88',weight:4}).addTo(map); endBtn.style.display='inline-block'; hint.textContent='Toca punto a punto y pulsa Terminar.'; collapseOnMobile(); };
+endBtn.onclick = ()=>{
+  if (cur && cur.length>1){ const n = prompt('Nombre del camino (máx. 15 letras):','CAMINO '+(data.trks.length+1)); if(n!==null) data.trks.push({name:n.slice(0,15),pts:cur}); }
+  if (curLine) map.removeLayer(curLine); draw=null; cur=null; endBtn.style.display='none'; hint.textContent='Pulsa un botón y luego toca el mapa.'; save();
+};
+map.on('click', e=>{
+  document.getElementById('coord').innerHTML = fmt(e.latlng.lat, e.latlng.lng);
+  if (draw==='wp'){
+    const n = prompt('Nombre (máx. 15 letras):', catSel.value+' '+(data.wpts.filter(w=>w.cat===catSel.value).length+1));
+    if (n!==null){ data.wpts.push({lat:e.latlng.lat,lon:e.latlng.lng,cat:catSel.value,name:n.slice(0,15)}); save(); }
+    draw=null; hint.textContent='Pulsa un botón y luego toca el mapa.';
+  } else if (draw==='trk'){ cur.push([e.latlng.lat,e.latlng.lng]); curLine.setLatLngs(cur); }
+});
+
+// ---------- GPX ----------
+const SYM = t => t==='PTE'?'bridge':(t==='CASA'||t==='NAVE'||t==='CORRAL'||t==='RUINA'||t==='MOLINO')?'house':t==='IGL'?'church':'diamond';
+function toGPX(){
+  const time = new Date().toISOString(), v = visibleDet();
+  let g = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="EmbalseJandula" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>Jándula - estructuras</name><time>${time}</time></metadata>\n`;
+  const wpt = (la,lo,n,d,s) => `<wpt lat="${la.toFixed(7)}" lon="${lo.toFixed(7)}"><time>${time}</time><name>${esc(n)}</name><desc>${esc(d)}</desc><sym>${s}</sym></wpt>\n`;
+  v.puntos.forEach(p=> g += wpt(p.lat,p.lon,`${p.tipo.slice(0,4)} ${p.id}`.slice(0,15), `${nom(p.tipo)} 2005 - conf ${(p.confianza*100|0)}%${p.verificado?' verif':''}${p.nota?' - '+p.nota:''}`, SYM(p.tipo)));
+  data.wpts.forEach(w=> g += wpt(w.lat,w.lon,w.name,nom(w.cat)+' (marca propia)',SYM(w.cat)));
+  const trk = (n,pts) => `<trk><name>${esc(n)}</name><trkseg>\n${pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}"></trkpt>`).join('\n')}\n</trkseg></trk>\n`;
+  v.lineas.forEach(l=> g += trk(`${l.tipo.slice(0,5)} ${l.id}`.slice(0,15), l.puntos));
+  catches.forEach(c=> g += `<wpt lat="${c.lat.toFixed(7)}" lon="${c.lon.toFixed(7)}"><time>${new Date(c.t).toISOString()}</time><name>${esc(('PEZ '+c.sp).slice(0,15))}</name><desc>${esc(cTxt(c)+(c.dep!=null?' · '+c.dep+' m':'')+(c.lure?' · '+c.lure:'')+(c.note?' · '+c.note:''))}</desc><sym>fish</sym></wpt>\n`);
+  // sitios de pesca visibles
+  const pzOn = k => document.querySelector(`.pz[data-k="${k}"]`)?.checked;
+  [['puntas','PUNTA'],['colas','COLA'],['islas','ISLA'],['lomas','LOMA']].forEach(([k,n])=>{ if(pzOn(k)) (PZ[k]||[]).forEach((it,i)=>{ const q=it.p||it; g += wpt(q[0],q[1],`${n} ${i+1}`,PZI[k][1],'diamond'); }); });
+  if (showCliffs.checked) (META.cortados||[]).forEach((l,i)=> g += trk(`CORTADO ${i+1}`, l));
+  if (pzOn('taludes')) (PZ.taludes||[]).forEach((l,i)=> g += trk(`TALUD ${i+1}`, l));
+  data.trks.forEach(t=> g += trk(t.name, t.pts));
+  return g + '</gpx>\n';
+}
+document.getElementById('exp').onclick = ()=>{
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toGPX()],{type:'application/gpx+xml'}));
+  a.download = 'jandula.gpx'; document.body.appendChild(a); a.click(); a.remove();
+};
+document.getElementById('imp').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{
+    const doc = new DOMParser().parseFromString(txt,'text/xml');
+    doc.querySelectorAll('wpt').forEach(w=>{ const n=(w.querySelector('name')?.textContent||'PUNTO').slice(0,15); data.wpts.push({lat:+w.getAttribute('lat'),lon:+w.getAttribute('lon'),cat:Object.keys(TIPOS).find(c=>n.toUpperCase().startsWith(c))||'OTRO',name:n}); });
+    doc.querySelectorAll('trk').forEach(t=>{ const pts=[...t.querySelectorAll('trkpt')].map(p=>[+p.getAttribute('lat'),+p.getAttribute('lon')]); if(pts.length>1) data.trks.push({name:(t.querySelector('name')?.textContent||'CAMINO').slice(0,15),pts}); });
+    save(); e.target.value='';
+  });
+};
+
+// ---------- Llévame aquí ----------
+let navTarget = store.get(STKEY+'Nav', null); const navLine = L.polyline([], {color:'#ff2d55',weight:3,dashArray:'8 6'}).addTo(map);
+let navMark = null;
+window.goTo = (lat,lon,name)=>{
+  navTarget={lat,lon,name:name||'Destino'}; store.set(STKEY+'Nav',navTarget); map.closePopup(); updNav();
+  if (watch===null) document.getElementById('gps').click();
+};
+function updNav(){
+  const box=document.getElementById('navBox'), stop=document.getElementById('navStop');
+  if (navMark){ map.removeLayer(navMark); navMark=null; }
+  if (!navTarget){ navLine.setLatLngs([]); box.style.display='none'; stop.style.display='none'; return; }
+  navMark = L.circleMarker([navTarget.lat,navTarget.lon],{radius:12,color:'#ff2d55',weight:3,fill:false}).addTo(map);
+  stop.style.display='inline-block';
+  if (!lastFix){ box.style.display='block'; box.textContent=`🧭 ${navTarget.name}: esperando GPS…`; return; }
+  navLine.setLatLngs([lastFix,[navTarget.lat,navTarget.lon]]);
+  const d=distM(lastFix,[navTarget.lat,navTarget.lon]), b=bearing(lastFix,[navTarget.lat,navTarget.lon]);
+  box.style.display='block';
+  box.innerHTML=`🧭 ${esc(navTarget.name)}<br>${d<1000?Math.round(d)+' m':(d/1000).toFixed(2)+' km'} · rumbo ${Math.round(b)}° ${['N','NE','E','SE','S','SO','O','NO'][Math.round(b/45)%8]}`+(d<15?'<br>✅ Has llegado':'');
+}
+document.getElementById('navStop').onclick = ()=>{ navTarget=null; store.set(STKEY+'Nav',null); updNav(); };
+const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/'/g,'')}')">🧭 Llévame aquí</button>`;
+map.on('popupopen', e=>{
+  const ll=e.popup.getLatLng(), el=e.popup.getElement().querySelector('.leaflet-popup-content');
+  if (el && !el.querySelector('.gobtn')){ const t=(el.querySelector('b')?.textContent||'Destino').slice(0,40); const d=document.createElement('div'); d.className='gobtn'; d.innerHTML=goBtn(ll.lat,ll.lng,t); el.appendChild(d); }
+});
+
+// ---------- Rastro del día ----------
+const today = ()=>new Date().toISOString().slice(0,10);
+let track = store.get(STKEY+'trk_'+today(), []); const trkLine = L.polyline(track,{color:'#ffea00',weight:3,opacity:.9}).addTo(map);
+const trkOn = document.getElementById('trkOn'); trkOn.checked = store.get(STKEY+'TrkOn', true); trkOn.onchange=()=>store.set(STKEY+'TrkOn',trkOn.checked);
+const trkLen = ()=>track.reduce((a,p,i)=>i?a+distM(track[i-1],p):0,0);
+const updTrkInfo = ()=>{ document.getElementById('trkInfo').textContent = track.length ? `${(trkLen()/1000).toFixed(2)} km hoy` : ''; };
+function addTrack(ll){
+  if (!trkOn.checked) return;
+  if (track.length && distM(track[track.length-1],ll)<10) return;
+  track.push([+ll[0].toFixed(6),+ll[1].toFixed(6)]); trkLine.setLatLngs(track); store.set(STKEY+'trk_'+today(), track); updTrkInfo();
+}
+document.getElementById('trkDel').onclick = ()=>{ if(confirm('¿Borrar el rastro de hoy?')){ track=[]; trkLine.setLatLngs([]); store.set(STKEY+'trk_'+today(), []); updTrkInfo(); } };
+document.getElementById('trkGpx').onclick = ()=>{
+  if (track.length<2) return toast('Aún no hay rastro hoy.');
+  const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Embalses" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>RASTRO ${today()}</name><trkseg>\n${track.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"></trkpt>`).join('\n')}\n</trkseg></trk>\n</gpx>\n`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'})); a.download=`rastro_${today()}.gpx`; document.body.appendChild(a); a.click(); a.remove();
+};
+updTrkInfo();
+
+// ---------- Copia de seguridad ----------
+document.getElementById('bkSave').onclick = ()=>{
+  const o={app:STKEY, fecha:new Date().toISOString(), datos:{}};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith(STKEY) && !k.startsWith(STKEY+'wx_')) o.datos[k]=localStorage.getItem(k); } }catch(e){}
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})); a.download=`copia_${STKEY==='jd'?'jandula':'caspe'}_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+};
+document.getElementById('bkLoad').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(t=>{
+    const o=JSON.parse(t); if(o.app!==STKEY && !confirm('Esta copia es del otro embalse. ¿Recuperarla igualmente?')) return;
+    const merge=(k,v)=>{ const cur=store.get(k,null), nv=JSON.parse(v);
+      if (Array.isArray(cur)&&Array.isArray(nv)){ const ids=new Set(cur.map(x=>x&&x.id?x.id:JSON.stringify(x))); nv.forEach(x=>{ const id=x&&x.id?x.id:JSON.stringify(x); if(!ids.has(id)) cur.push(x); }); store.set(k,cur); }
+      else if (cur&&nv&&typeof cur==='object'&&cur.wpts){ cur.wpts=cur.wpts.concat(nv.wpts.filter(w=>!cur.wpts.some(c=>c.lat===w.lat&&c.lon===w.lon))); cur.trks=cur.trks.concat(nv.trks.filter(t=>!cur.trks.some(c=>c.name===t.name))); store.set(k,cur); }
+      else if (cur===null) store.set(k,nv); };
+    Object.entries(o.datos||{}).forEach(([k,v])=>{ try{ merge(k,v); }catch(err){} });
+    alert('Copia recuperada. Se añade lo que faltaba; la app se recarga.'); location.reload();
+  }).catch(()=>alert('No se pudo leer la copia.'));
+};
+
+// ---------- Fotos de otros años (IGN, con internet) ----------
+const YEARS = ['AMS_1956-1957','Interministerial_1973-1986','Nacional_1981-1986','OLISTAT','SIGPAC','PNOA2004','PNOA2005','PNOA2006','PNOA2007','PNOA2008','PNOA2009','PNOA2010','PNOA2011','PNOA2012','PNOA2013','PNOA2014','PNOA2015','PNOA2016','PNOA2017','PNOA2018','PNOA2019','PNOA2020','PNOA2021','PNOA2022','PNOA2023','PNOA2024'];
+const yearSel=document.getElementById('yearSel');
+YEARS.forEach(y=>yearSel.insertAdjacentHTML('beforeend',`<option value="${y}">${y.replace('AMS_','Vuelo Americano ').replace('_',' ')}</option>`));
+let yearLayer=null;
+yearSel.onchange=()=>{
+  if (yearLayer){ map.removeLayer(yearLayer); yearLayer=null; }
+  if (!yearSel.value){ hist.addTo(map); return; }
+  map.removeLayer(hist);
+  yearLayer=L.tileLayer.wms('https://www.ign.es/wms/pnoa-historico',{layers:yearSel.value,format:'image/jpeg',version:'1.3.0',pane:'hist',maxZoom:19,attribution:'© IGN'}).addTo(map);
+  if (!navigator.onLine) toast('Sin conexión: los otros años necesitan internet.');
+};
+
+// ---------- Mi barco (icono con rumbo) ----------
+const boatCfg = Object.assign({name:'Glastron', hull:'#ffffff', stripe:'#c0392b', deck:'#d9d2c3'}, store.get('jdBoat', {}));
+function boatSVG(c){
+  return `<svg class="boat" viewBox="0 0 46 46" xmlns="http://www.w3.org/2000/svg">
+  <path d="M23 2 C31 10 33 18 33 27 L33 40 Q33 44 29 44 L17 44 Q13 44 13 40 L13 27 C13 18 15 10 23 2 Z" fill="${c.hull}" stroke="#222" stroke-width="1.2"/>
+  <path d="M23 6 C29 12 30.5 18 30.5 26 L30.5 39 Q30.5 41.5 28 41.5 L18 41.5 Q15.5 41.5 15.5 39 L15.5 26 C15.5 18 17 12 23 6 Z" fill="${c.deck}"/>
+  <path d="M13.6 31 L32.4 31 L32.4 34 L13.6 34 Z" fill="${c.stripe}"/>
+  <path d="M16 22 Q23 17 30 22 L30 24 L16 24 Z" fill="#5a7d9a" stroke="#222" stroke-width=".6"/>
+  <rect x="17" y="25.5" width="5" height="4" rx="1" fill="#444"/><rect x="24" y="25.5" width="5" height="4" rx="1" fill="#444"/>
+  <rect x="19" y="36" width="8" height="4" rx="1" fill="#555"/>
+  <rect x="20" y="43" width="6" height="3" rx="1" fill="#222"/>
+  <path d="M23 7 L23 15" stroke="${c.stripe}" stroke-width="1.5"/>
+</svg>`;
+}
+const boatHtml = (c,rot) => `<div style="position:relative;width:46px;height:46px"><div class="boatrot" style="transform:rotate(${rot}deg);transform-origin:23px 23px">${boatSVG(c)}</div>${c.name?`<div class="boatlbl">${esc(c.name)}</div>`:''}</div>`;
+const boatIcon = rot => L.divIcon({className:'', html:boatHtml(boatCfg,rot), iconSize:[46,46], iconAnchor:[23,23]});
+['boatName','boatHull','boatStripe','boatDeck'].forEach(id=>{
+  const el = document.getElementById(id), k = {boatName:'name',boatHull:'hull',boatStripe:'stripe',boatDeck:'deck'}[id];
+  el.value = boatCfg[k];
+  el.oninput = ()=>{ boatCfg[k] = el.value; store.set('jdBoat', boatCfg); drawBoatPrev(); if(me) me.setIcon(boatIcon(heading)); };
+});
+function drawBoatPrev(){ document.getElementById('boatPrev').innerHTML = boatHtml(boatCfg,0) + boatHtml(boatCfg,45); }
+drawBoatPrev();
+
+// ---------- GPS ----------
+let me=null, meAcc=null, watch=null, heading=0, lastPos=null, lastFix=null;
+const follow = document.getElementById('follow');
+function bearing(a,b){ const t=Math.PI/180, y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t), x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t); return (Math.atan2(y,x)/t+360)%360; }
+function distM(a,b){ return Math.hypot((a[0]-b[0])*111320,(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180)); }
+document.getElementById('gps').onclick = ()=>{
+  if (watch!==null){ navigator.geolocation.clearWatch(watch); watch=null; if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;} document.getElementById('gps').textContent='🛰 Mi posición'; return; }
+  if (!navigator.geolocation) return alert('GPS no disponible');
+  let first=true; document.getElementById('gps').textContent='⏹ Parar GPS';
+  watch = navigator.geolocation.watchPosition(p=>{
+    const ll=[p.coords.latitude,p.coords.longitude]; lastFix = ll;
+    if (p.coords.heading!=null && !isNaN(p.coords.heading) && (p.coords.speed||0)>0.5) heading = p.coords.heading;
+    else if (lastPos && distM(lastPos,ll)>6) heading = bearing(lastPos,ll);
+    if (!lastPos || distM(lastPos,ll)>6) lastPos = ll;
+    if(!me){ me=L.marker(ll,{icon:boatIcon(heading),zIndexOffset:1000,interactive:false}).addTo(map); meAcc=L.circle(ll,{radius:p.coords.accuracy,weight:1,fillOpacity:.08}).addTo(map); }
+    me.setLatLng(ll); const r = me.getElement()?.querySelector('.boatrot'); if (r) r.style.transform=`rotate(${heading}deg)`;
+    meAcc.setLatLng(ll).setRadius(p.coords.accuracy);
+    const kn = p.coords.speed!=null ? ` · ${(p.coords.speed*1.94384).toFixed(1)} nudos` : '';
+    document.getElementById('coord').innerHTML = fmt(ll[0],ll[1]) + `<br>Rumbo ${heading.toFixed(0)}°${kn} · ±${p.coords.accuracy.toFixed(0)} m`;
+    addTrack(ll); updNav();
+    if(first){ map.setView(ll,17); first=false; } else if (follow.checked) map.panTo(ll,{animate:true});
+  }, err=>alert('No se pudo obtener la posición: '+err.message), {enableHighAccuracy:true, maximumAge:2000});
+};
+
+// ---------- Capturas ----------
+let catches = store.get('jdCatches', []);
+const catchLayer = L.layerGroup().addTo(map), dlg = document.getElementById('catchDlg');
+const fishIcon = L.divIcon({className:'', html:'<div class="fish-ico">🐟</div>', iconSize:[24,24], iconAnchor:[12,12]});
+let editing = null, pending = null;
+function openCatch(ll, c){
+  editing = c || null; pending = ll;
+  const v = c || {sp: store.get('jdLastSp','Black bass'), lure: store.get('jdLastLure',''), n:1};
+  document.getElementById('cPos').innerHTML = fmt(ll[0],ll[1]) + (c ? `<br>${new Date(c.t).toLocaleString()}` : '');
+  document.getElementById('cSp').value = v.sp||'Black bass'; document.getElementById('cKg').value = v.kg??''; document.getElementById('cCm').value = v.cm??'';
+  document.getElementById('cDep').value = v.dep??''; document.getElementById('cN').value = v.n??1; document.getElementById('cLure').value = v.lure||''; document.getElementById('cNote').value = v.note||'';
+  document.getElementById('cDel').style.display = c ? 'inline-block' : 'none';
+  dlg.style.display = 'flex';
+}
+const num = id => { const v = document.getElementById(id).value; return v==='' ? null : +v; };
+document.getElementById('cCancel').onclick = ()=>{ dlg.style.display='none'; };
+document.getElementById('cSave').onclick = ()=>{
+  const c = editing || {id:'C'+Date.now().toString(36), t:Date.now(), lat:pending[0], lon:pending[1]};
+  Object.assign(c, {sp:document.getElementById('cSp').value, kg:num('cKg'), cm:num('cCm'), dep:num('cDep'), n:num('cN')||1, lure:document.getElementById('cLure').value.trim(), note:document.getElementById('cNote').value.trim()});
+  if (!editing) catches.push(c);
+  store.set('jdLastSp', c.sp); store.set('jdLastLure', c.lure); saveCatches(); dlg.style.display='none';
+};
+document.getElementById('cDel').onclick = ()=>{ if(editing && confirm('¿Borrar esta captura?')){ catches = catches.filter(x=>x!==editing); saveCatches(); dlg.style.display='none'; } };
+function saveCatches(){ store.set('jdCatches', catches); renderCatches(); }
+const cTxt = c => `${c.n>1?c.n+'× ':''}${c.sp}${c.kg?' · '+c.kg+' kg':''}${c.cm?' · '+c.cm+' cm':''}`;
+function renderCatches(){
+  catchLayer.clearLayers(); const list = document.getElementById('catchList'); list.innerHTML='';
+  const show = document.getElementById('showCatch').checked;
+  [...catches].sort((a,b)=>b.t-a.t).forEach(c=>{
+    if (show) L.marker([c.lat,c.lon],{icon:fishIcon,zIndexOffset:500}).addTo(catchLayer).on('click',()=>openCatch([c.lat,c.lon],c))
+      .bindTooltip(cTxt(c));
+    const d = document.createElement('div');
+    d.innerHTML = `🐟 ${esc(cTxt(c))} <span class="hint">${new Date(c.t).toLocaleDateString()}${c.lure?' · '+esc(c.lure):''}${c.dep!=null?' · '+c.dep+' m':''}</span>`;
+    d.onclick = ()=>{ map.setView([c.lat,c.lon],18); collapseOnMobile(); };
+    list.appendChild(d);
+  });
+  const tot = catches.reduce((a,c)=>a+(c.n||1),0);
+  document.getElementById('catchInfo').textContent = catches.length ? `${tot} peces en ${catches.length} puntos. Toca un 🐟 para editarlo.` : 'Guarda especie, peso, señuelo y profundidad donde has sacado un pez.';
+}
+document.getElementById('showCatch').onchange = renderCatches;
+document.getElementById('catchHere').onclick = ()=>{
+  if (lastFix) return openCatch(lastFix);
+  if (!navigator.geolocation) return alert('GPS no disponible: usa «En el mapa».');
+  navigator.geolocation.getCurrentPosition(p=>openCatch([p.coords.latitude,p.coords.longitude]), err=>alert('Sin GPS: '+err.message+'. Usa «En el mapa».'), {enableHighAccuracy:true, timeout:15000});
+};
+document.getElementById('catchMap').onclick = ()=>{ draw='catch'; hint.textContent='Toca el mapa donde has pescado.'; document.getElementById('catchInfo').textContent='Toca el mapa donde has pescado.'; collapseOnMobile(); };
+map.on('click', e=>{ if (draw==='catch'){ draw=null; renderCatches(); openCatch([e.latlng.lat,e.latlng.lng]); } });
+document.getElementById('catchCsv').onclick = ()=>{
+  const rows = [['fecha','especie','n','kg','cm','profundidad_m','senuelo','nota','latitud','longitud']].concat(catches.map(c=>[new Date(c.t).toLocaleString(),c.sp,c.n,c.kg??'',c.cm??'',c.dep??'',c.lure,c.note,c.lat.toFixed(7),c.lon.toFixed(7)]));
+  const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download = 'capturas_jandula.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+renderCatches();
+// ---------- + Pez de un toque ----------
+const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHTML=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms); };
+function quickFish(ll){
+  const c={id:'C'+Date.now().toString(36), t:Date.now(), lat:ll[0], lon:ll[1], sp:store.get(STKEY+'LastSp','Black bass'), n:1, lure:store.get(STKEY+'LastLure',''), kg:null, cm:null, dep:null, note:''};
+  catches.push(c); saveCatches();
+  toast(`🐟 ${esc(c.sp)} guardado aquí · <u id="qfEdit">añadir peso y cebo</u>`, 6000);
+  setTimeout(()=>{ const u=document.getElementById('qfEdit'); if(u) u.onclick=()=>openCatch([c.lat,c.lon],c); },50);
+}
+document.getElementById('fishBtn').onclick = ()=>{
+  if (lastFix) return quickFish(lastFix);
+  if (!navigator.geolocation) return toast('Sin GPS: usa «En el mapa» en Mis capturas.');
+  toast('Buscando tu posición…');
+  navigator.geolocation.getCurrentPosition(p=>quickFish([p.coords.latitude,p.coords.longitude]), e=>toast('Sin GPS: '+e.message), {enableHighAccuracy:true,timeout:20000});
+};
+updNav();
+
+// ---------- Estado de red, móvil y modo app (PWA) ----------
+const net = document.getElementById('net');
+const upd = ()=>{ net.textContent = navigator.onLine ? 'online (no la necesita)' : 'sin conexión ✓'; };
+addEventListener('online',upd); addEventListener('offline',upd); upd();
+const side = document.getElementById('side');
+document.getElementById('toggleSide').onclick = ()=>{ side.classList.toggle('min'); setTimeout(()=>map.invalidateSize(),50); };
+function collapseOnMobile(){ if (innerWidth<=700){ side.classList.add('min'); setTimeout(()=>map.invalidateSize(),50); } }
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+  let reloaded=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!reloaded){ reloaded=true; location.reload(); } });
+}
+
+// ---------- Descarga completa para uso sin conexión (iPhone / web) ----------
+(function(){
+  const btn = document.getElementById('dlAll'), prog = document.getElementById('dlProg'), info = document.getElementById('dlInfo');
+  const CACHE = 'jandula-tiles';
+  if (!location.protocol.startsWith('http') || !('caches' in window)){
+    btn.disabled = true; info.textContent = 'Abierta desde la carpeta: ya funciona sin conexión, no hace falta descargar nada.'; return;
+  }
+  const done = store.get('jdDl2', null);
+  if (done) info.textContent = `Descargado el ${new Date(done.t).toLocaleDateString()} (${done.n} imágenes). Ya funciona sin conexión.`;
+  btn.onclick = async ()=>{
+    btn.disabled = true; prog.style.display = 'block';
+    try{
+      if (navigator.storage && navigator.storage.persist) { try{ await navigator.storage.persist(); }catch(e){} }
+      const list = await (await fetch('tiles.json', {cache:'no-store'})).json();
+      const files = [...list];  // la página y los datos los guarda el service worker
+      const cache = await caches.open(CACHE);
+      let i = 0, ok = 0, fail = 0; prog.max = files.length;
+      const worker = async ()=>{
+        while (i < files.length){
+          const u = new URL(files[i++], location.href).href;
+          try{
+            if (!(await cache.match(u))){ const r = await fetch(u); if (!r.ok) throw 0; await cache.put(u, r); }
+            ok++;
+          }catch(e){ fail++; }
+          prog.value = ok + fail;
+          info.textContent = `Descargando… ${ok + fail} de ${files.length}${fail ? ` (${fail} fallos)` : ''}`;
+        }
+      };
+      await Promise.all(Array.from({length:6}, worker));
+      if (fail){ info.textContent = `Terminado con ${fail} fallos de ${files.length}. Pulsa otra vez para reintentar los que faltan.`; }
+      else { store.set('jdDl2', {t:Date.now(), n:files.length}); info.textContent = `✓ Todo descargado (${files.length} archivos). Ya puedes usarla sin conexión.`; }
+    }catch(e){ info.textContent = 'Error al descargar: ' + e.message + '. Comprueba la conexión y vuelve a intentarlo.'; }
+    btn.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>
