@@ -87,12 +87,25 @@ input[type=range]{width:100%}
   <div class="row" style="justify-content:space-between"><label><input type="checkbox" id="showHs" checked> ⛰ Relieve sombreado</label><span id="hsV" class="hint"></span></div>
   <input id="opHs" type="range" min="0" max="100" value="45">
   <div class="row"><label><input type="checkbox" id="showIso" checked> Curvas de nivel / profundidad (cada 0,5 m)</label></div>
+  <div class="row" style="justify-content:space-between"><label><input type="checkbox" id="showMtn"> 🗺 Mapa antiguo del IGN (antes del embalse)</label><span id="mtnV" class="hint"></span></div>
+  <div class="row"><select id="mtnLay"><option value="MTN50">MTN50 1.ª edición</option><option value="catastrones">Minutas MTN50 «catastrones» (1910-1970)</option></select></div>
+  <input id="opMtn" type="range" min="10" max="100" value="70">
+  <div class="hint">Muestra el valle con sus curvas de nivel antiguas, el cauce viejo y los caminos. Necesita internet la primera vez; las zonas que veas quedan guardadas para usarlas sin conexión.</div>
   <h2>💧 Nivel del embalse</h2>
   <div class="row"><label>Está al <input id="pct" type="number" min="0" max="100" step="1" inputmode="numeric" style="width:70px"> %</label><b id="cotaV"></b></div>
+  <div class="row"><label>o a la cota <input id="cotaIn" type="number" step="0.01" inputmode="decimal" style="width:90px"> m</label><span class="hint" id="lvlSrc"></span></div>
   <div class="row"><label><input type="checkbox" id="showWater" checked> 🌊 Pintar el agua a ese nivel</label><span id="opWV" class="hint"></span></div>
   <input id="opW" type="range" min="10" max="100" value="75">
   <div class="row"><label><input type="checkbox" id="showLevel" checked> Orilla a ese nivel</label><label><input type="checkbox" id="onlySub"> Solo lo sumergido</label></div>
   <div class="hint" id="lvlInfo">Escribe el % de llenado (lo publican cada semana, p. ej. en embalses.net) y verás la orilla, qué queda bajo el agua y a cuántos metros.</div>
+
+  <h2>📐 Fondo del mapa antiguo</h2>
+  <p class="hint">Las curvas de nivel del mapa antiguo del IGN son hoy curvas de profundidad: <b>profundidad = cota del agua − cota de la curva</b>. Sirven sobre todo en lo hondo, donde el MDT actual no llega.</p>
+  <div class="row"><label>Curva de <input id="qCv" type="number" step="1" inputmode="decimal" style="width:80px"> m</label><b id="qCvV"></b></div>
+  <div class="row"><input id="cvZ" type="number" step="1" inputmode="decimal" placeholder="Cota de la curva" style="width:130px"><button id="cvGo" class="primary">✏ Calcar curva</button><button id="cvUndo" style="display:none">↶ Deshacer</button><button id="cvEnd" style="display:none" class="primary">Guardar</button><button id="cvNo" style="display:none">Cancelar</button></div>
+  <div class="hint" id="cvHint">Activa el mapa antiguo, escribe la cota que pone en una curva, pulsa «Calcar curva» y toca a lo largo de la línea. Marca también el cauce viejo con su cota: es lo más hondo.</div>
+  <div class="list" id="cvList"></div>
+  <p class="hint">Desde que se llenó el embalse se ha acumulado sedimento, sobre todo en las colas y desembocaduras: el fondo real suele estar algo más alto que en el mapa antiguo. Contrasta con la sonda.</p>
 
   <h2>2. Estructuras detectadas</h2>
   <p class="hint" id="detInfo"></p>
@@ -341,6 +354,21 @@ opHs.value = store.get(STKEY+'Hs', 45); showHs.checked = store.get(STKEY+'HsOn',
 const updHs = ()=>{ store.set(STKEY+'Hs', +opHs.value); store.set(STKEY+'HsOn', showHs.checked); rp.style.opacity = opHs.value/100; document.getElementById('hsV').textContent = opHs.value+'%'; showHs.checked ? relieve.addTo(map) : map.removeLayer(relieve); };
 opHs.oninput = updHs; showHs.onchange = updHs; updHs();
 
+// ---------- Mapa antiguo del IGN (WMS primera edición MTN) ----------
+map.createPane('mtn'); map.getPane('mtn').style.zIndex = 258;
+const showMtn = document.getElementById('showMtn'), opMtn = document.getElementById('opMtn'), mtnLay = document.getElementById('mtnLay');
+showMtn.checked = store.get(STKEY+'MtnOn', false); opMtn.value = store.get(STKEY+'MtnOp', 70); mtnLay.value = store.get(STKEY+'MtnLay', 'MTN50');
+let mtnL = null;
+function updMtn(){
+  store.set(STKEY+'MtnOn', showMtn.checked); store.set(STKEY+'MtnOp', +opMtn.value); store.set(STKEY+'MtnLay', mtnLay.value);
+  document.getElementById('mtnV').textContent = opMtn.value+'%';
+  if (mtnL){ map.removeLayer(mtnL); mtnL = null; }
+  if (!showMtn.checked) return;
+  mtnL = L.tileLayer.wms('https://www.ign.es/wms/primera-edicion-mtn', {layers:mtnLay.value, format:'image/png', transparent:true, pane:'mtn', maxZoom:19, opacity:opMtn.value/100, attribution:'Primera edición MTN © IGN'}).addTo(map);
+  if (!navigator.onLine) toast('Sin conexión: solo verás las zonas del mapa antiguo que ya hayas abierto antes.');
+}
+showMtn.onchange = updMtn; mtnLay.onchange = updMtn; opMtn.oninput = ()=>{ document.getElementById('mtnV').textContent = opMtn.value+'%'; store.set(STKEY+'MtnOp', +opMtn.value); if (mtnL) mtnL.setOpacity(opMtn.value/100); };
+
 // ---------- Nivel del embalse ----------
 const CV = META.curva, ISO = META.isolineas || {};
 const pctIn = document.getElementById('pct'), showLevel = document.getElementById('showLevel'), onlySub = document.getElementById('onlySub');
@@ -441,10 +469,56 @@ function drawIso(){
     const tip = d===null ? `Isobata estimada ${z} m` : `Isobata estimada · ${d.toFixed(0)} m de profundidad`;
     IE[k].forEach(c=>L.polyline(c,{color:col,weight:1,opacity:.75,dashArray:'5 4'}).bindTooltip(tip,{sticky:true}).addTo(isoLayer));
   });
-  isoLayer.addTo(map);
+  CVS.forEach(c=>{
+    const d = H===null ? null : H - c.z;
+    const col = d===null ? '#ffb347' : d>0 ? `hsl(28,100%,${Math.max(35,72-d*1.2)}%)` : '#d4a373';
+    const tip = d===null ? `Curva del mapa antiguo ${c.z} m` : d>0 ? `Mapa antiguo · curva ${c.z} m · ${d.toFixed(1)} m de profundidad` : `Mapa antiguo · curva ${c.z} m · en seco`;
+    L.polyline(c.pts,{color:col,weight:2.5,opacity:.95}).bindTooltip(tip,{sticky:true}).addTo(isoLayer);
+  });
+  isoLayer.addTo(map); renderCvList();
 }
+let CVS = store.get(STKEY+'Cv', []);
+function renderCvList(){
+  const list = document.getElementById('cvList'); if (!list) return; list.innerHTML='';
+  CVS.map((c,i)=>[c,i]).sort((a,b)=>a[0].z-b[0].z).forEach(([c,i])=>{
+    const d = H===null ? null : H - c.z, el = document.createElement('div');
+    el.innerHTML = `📐 Curva ${esc(c.z)} m <span class="hint">${d===null?'':d>0?'· hoy a '+d.toFixed(1)+' m':'· en seco'} · ${c.pts.length} puntos</span><button class="del">✕</button>`;
+    el.onclick = ()=>map.fitBounds(c.pts);
+    el.querySelector('.del').onclick = ev=>{ ev.stopPropagation(); if(confirm(`¿Borrar la curva de ${c.z} m?`)){ CVS.splice(i,1); store.set(STKEY+'Cv',CVS); drawIso(); } };
+    list.appendChild(el);
+  });
+  const q = parseFloat(String(document.getElementById('qCv').value).replace(',','.')), qv = document.getElementById('qCvV');
+  qv.textContent = isNaN(q) ? '' : H===null ? 'escribe el nivel arriba' : H-q>0 ? `→ hoy a ${(H-q).toFixed(1)} m de profundidad` : '→ hoy en seco';
+}
+document.getElementById('qCv').oninput = renderCvList;
+(function(){
+  let cv=null; const line = L.polyline([], {color:'#ff2d55',weight:3,dashArray:'4 4'});
+  const b = id=>document.getElementById(id), hintEl = b('cvHint'), hint0 = hintEl.innerHTML;
+  const ui = on=>{ b('cvGo').style.display = on?'none':''; ['cvUndo','cvEnd','cvNo'].forEach(id=>b(id).style.display = on?'':'none'); };
+  const stop = ()=>{ cv=null; line.setLatLngs([]); map.removeLayer(line); ui(false); hintEl.innerHTML = hint0; };
+  b('cvGo').onclick = ()=>{
+    const z = parseFloat(String(b('cvZ').value).replace(',','.'));
+    if (isNaN(z)){ hintEl.innerHTML = '<b>Escribe primero la cota de la curva</b> (el número que pone en el mapa antiguo).'; return; }
+    cv = {z, pts:[]}; line.addTo(map); ui(true);
+    if (!showMtn.checked){ showMtn.checked = true; updMtn(); }
+    hintEl.innerHTML = `Calcando la curva de <b>${z} m</b>: toca a lo largo de la línea y pulsa Guardar.`; collapseOnMobile();
+  };
+  b('cvUndo').onclick = ()=>{ if(cv){ cv.pts.pop(); line.setLatLngs(cv.pts); } };
+  b('cvNo').onclick = stop;
+  b('cvEnd').onclick = ()=>{
+    if (!cv || cv.pts.length<2){ hintEl.innerHTML = 'Toca al menos dos puntos sobre la curva.'; return; }
+    CVS.push({id:'V'+Date.now().toString(36), z:cv.z, pts:cv.pts}); store.set(STKEY+'Cv', CVS); const z=cv.z; stop(); drawIso(); toast(`📐 Curva de ${z} m guardada`);
+  };
+  map.on('click', e=>{ if (!cv) return; cv.pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); line.setLatLngs(cv.pts); });
+})();
 showIso.checked = store.get(STKEY+'Iso', true); showIso.onchange = ()=>{ store.set(STKEY+'Iso', showIso.checked); drawIso(); };
-pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = drawLevel; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
+const cotaIn = document.getElementById('cotaIn');
+const pctFromCota = h => 100*Math.pow(Math.max(0,Math.min(1,(h-CV.H0)/(CV.L-CV.H0))), CV.k);
+cotaIn.oninput = ()=>{ const h = parseFloat(String(cotaIn.value).replace(',','.')); if (isNaN(h)) return; pctIn.value = +pctFromCota(h).toFixed(2); drawLevel(); };
+document.getElementById('lvlSrc').innerHTML = STKEY==='jd'
+  ? 'Cota de hoy: <a href="https://www.chguadalquivir.es/saih/Informes/Situacion_Historica_Embalses.pdf" target="_blank" rel="noopener">SAIH Guadalquivir</a> (fila Jándula)'
+  : 'Cota de hoy: <a href="https://www.saihebro.com" target="_blank" rel="noopener">SAIH Ebro</a> (Mequinenza)';
+pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = ()=>{ cotaIn.value=''; drawLevel(); }; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
 
 // ---------- Sitios de pesca calculados (sin IA) ----------
 const PZ = META.pesca || {};
@@ -508,6 +582,18 @@ function drawSunMoon(){
    `${fase(r.il.phase)} (${Math.round(r.il.frac*100)}% iluminada) · sale ${hm(r.moon.up[0])} · se pone ${hm(r.moon.dn[0])}<br>`+
    `🎣 Solunar — periodos mayores: <b>${may}</b>; menores: ${men}`;
 }
+let lastWx = null;
+function wxSnap(){
+  let t = '';
+  try{
+    const now = new Date(), key = now.toISOString().slice(0,10);
+    const j = (lastWx && lastWx.hourly.time[0].startsWith(key)) ? lastWx : store.get(STKEY+'wx_'+key, null);
+    if (j){ const h=j.hourly, i=Math.min(h.time.length-1, now.getHours()); t = `${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} km/h, ${Math.round(h.pressure_msl[i])} hPa`; }
+    const il = AST.day(now, CEN.lat, CEN.lng).il; t += (t?', ':'') + `luna ${Math.round(il.frac*100)}%`;
+    if (H!==null) t += `, cota ${H.toFixed(1)} m`;
+  }catch(e){}
+  return t;
+}
 const dirTxt = g => ['N','NE','E','SE','S','SO','O','NO'][Math.round(g/45)%8];
 async function drawWx(){
   const el = document.getElementById('wx'), key = STKEY+'wx_'+wxDate.value;
@@ -517,6 +603,7 @@ async function drawWx(){
       const hh=h.time[i].slice(11,16);
       rows.push(`<tr><td>${hh}</td><td><span style="display:inline-block;transform:rotate(${h.wind_direction_10m[i]+180}deg)">⬆</span> ${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (${Math.round(h.wind_gusts_10m[i])})</td><td>${Math.round(h.pressure_msl[i])}</td><td>${Math.round(h.temperature_2m[i])}°</td><td>${h.cloud_cover[i]}%</td><td>${h.precipitation[i]||''}</td></tr>`);
     }
+    lastWx = j;
     const p=h.pressure_msl, tr=p[p.length-1]-p[0];
     el.innerHTML = `Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`+
       `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px"><tr><th>h</th><th>Viento km/h (racha)</th><th>hPa</th><th>T</th><th>Nub.</th><th>mm</th></tr>${rows.join('')}</table>`+
@@ -630,13 +717,14 @@ function toGPX(){
   data.wpts.forEach(w=> g += wpt(w.lat,w.lon,w.name,nom(w.cat)+' (marca propia)',SYM(w.cat)));
   const trk = (n,pts) => `<trk><name>${esc(n)}</name><trkseg>\n${pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}"></trkpt>`).join('\n')}\n</trkseg></trk>\n`;
   v.lineas.forEach(l=> g += trk(`${l.tipo.slice(0,5)} ${l.id}`.slice(0,15), l.puntos));
-  catches.forEach(c=> g += `<wpt lat="${c.lat.toFixed(7)}" lon="${c.lon.toFixed(7)}"><time>${new Date(c.t).toISOString()}</time><name>${esc(('PEZ '+c.sp).slice(0,15))}</name><desc>${esc(cTxt(c)+(c.dep!=null?' · '+c.dep+' m':'')+(c.lure?' · '+c.lure:'')+(c.note?' · '+c.note:''))}</desc><sym>fish</sym></wpt>\n`);
+  catches.forEach(c=> g += `<wpt lat="${c.lat.toFixed(7)}" lon="${c.lon.toFixed(7)}"><time>${new Date(c.t).toISOString()}</time><name>${esc(('PEZ '+c.sp).slice(0,15))}</name><desc>${esc(cTxt(c)+(c.dep!=null?' · '+c.dep+' m':'')+(c.lure?' · '+c.lure:'')+(c.note?' · '+c.note:'')+(c.wx?' · '+c.wx:''))}</desc><sym>fish</sym></wpt>\n`);
   // sitios de pesca visibles
   const pzOn = k => document.querySelector(`.pz[data-k="${k}"]`)?.checked;
   [['puntas','PUNTA'],['colas','COLA'],['islas','ISLA'],['lomas','LOMA']].forEach(([k,n])=>{ if(pzOn(k)) (PZ[k]||[]).forEach((it,i)=>{ const q=it.p||it; g += wpt(q[0],q[1],`${n} ${i+1}`,PZI[k][1],'diamond'); }); });
   if (showCliffs.checked) (META.cortados||[]).forEach((l,i)=> g += trk(`CORTADO ${i+1}`, l));
   if (pzOn('taludes')) (PZ.taludes||[]).forEach((l,i)=> g += trk(`TALUD ${i+1}`, l));
   data.trks.forEach(t=> g += trk(t.name, t.pts));
+  CVS.forEach(c=> g += trk(`ISO ${c.z}M`.slice(0,15), c.pts));
   return g + '</gpx>\n';
 }
 document.getElementById('exp').onclick = ()=>{
@@ -786,7 +874,7 @@ let editing = null, pending = null;
 function openCatch(ll, c){
   editing = c || null; pending = ll;
   const v = c || {sp: store.get('cxLastSp','Black bass'), lure: store.get('cxLastLure',''), n:1};
-  document.getElementById('cPos').innerHTML = fmt(ll[0],ll[1]) + (c ? `<br>${new Date(c.t).toLocaleString()}` : '');
+  document.getElementById('cPos').innerHTML = fmt(ll[0],ll[1]) + (c ? `<br>${new Date(c.t).toLocaleString()}` : '') + (c&&c.wx ? `<br>🌤 ${esc(c.wx)}` : '');
   document.getElementById('cSp').value = v.sp||'Black bass'; document.getElementById('cKg').value = v.kg??''; document.getElementById('cCm').value = v.cm??'';
   document.getElementById('cDep').value = v.dep??''; document.getElementById('cN').value = v.n??1; document.getElementById('cLure').value = v.lure||''; document.getElementById('cNote').value = v.note||'';
   document.getElementById('cDel').style.display = c ? 'inline-block' : 'none';
@@ -795,7 +883,7 @@ function openCatch(ll, c){
 const num = id => { const v = document.getElementById(id).value; return v==='' ? null : +v; };
 document.getElementById('cCancel').onclick = ()=>{ dlg.style.display='none'; };
 document.getElementById('cSave').onclick = ()=>{
-  const c = editing || {id:'C'+Date.now().toString(36), t:Date.now(), lat:pending[0], lon:pending[1]};
+  const c = editing || {id:'C'+Date.now().toString(36), t:Date.now(), lat:pending[0], lon:pending[1], wx:wxSnap()};
   Object.assign(c, {sp:document.getElementById('cSp').value, kg:num('cKg'), cm:num('cCm'), dep:num('cDep'), n:num('cN')||1, lure:document.getElementById('cLure').value.trim(), note:document.getElementById('cNote').value.trim()});
   if (!editing) catches.push(c);
   store.set('cxLastSp', c.sp); store.set('cxLastLure', c.lure); saveCatches(); dlg.style.display='none';
@@ -826,7 +914,7 @@ document.getElementById('catchHere').onclick = ()=>{
 document.getElementById('catchMap').onclick = ()=>{ draw='catch'; hint.textContent='Toca el mapa donde has pescado.'; document.getElementById('catchInfo').textContent='Toca el mapa donde has pescado.'; collapseOnMobile(); };
 map.on('click', e=>{ if (draw==='catch'){ draw=null; renderCatches(); openCatch([e.latlng.lat,e.latlng.lng]); } });
 document.getElementById('catchCsv').onclick = ()=>{
-  const rows = [['fecha','especie','n','kg','cm','profundidad_m','senuelo','nota','latitud','longitud']].concat(catches.map(c=>[new Date(c.t).toLocaleString(),c.sp,c.n,c.kg??'',c.cm??'',c.dep??'',c.lure,c.note,c.lat.toFixed(7),c.lon.toFixed(7)]));
+  const rows = [['fecha','especie','n','kg','cm','profundidad_m','senuelo','nota','condiciones','latitud','longitud']].concat(catches.map(c=>[new Date(c.t).toLocaleString(),c.sp,c.n,c.kg??'',c.cm??'',c.dep??'',c.lure,c.note,c.wx||'',c.lat.toFixed(7),c.lon.toFixed(7)]));
   const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download = 'capturas_caspe.csv'; document.body.appendChild(a); a.click(); a.remove();
 };
@@ -834,7 +922,7 @@ renderCatches();
 // ---------- + Pez de un toque ----------
 const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHTML=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms); };
 function quickFish(ll){
-  const c={id:'C'+Date.now().toString(36), t:Date.now(), lat:ll[0], lon:ll[1], sp:store.get(STKEY+'LastSp','Black bass'), n:1, lure:store.get(STKEY+'LastLure',''), kg:null, cm:null, dep:null, note:''};
+  const c={id:'C'+Date.now().toString(36), t:Date.now(), lat:ll[0], lon:ll[1], sp:store.get(STKEY+'LastSp','Black bass'), n:1, lure:store.get(STKEY+'LastLure',''), kg:null, cm:null, dep:null, note:'', wx:wxSnap()};
   catches.push(c); saveCatches();
   toast(`🐟 ${esc(c.sp)} guardado aquí · <u id="qfEdit">añadir peso y cebo</u>`, 6000);
   setTimeout(()=>{ const u=document.getElementById('qfEdit'); if(u) u.onclick=()=>openCatch([c.lat,c.lon],c); },50);
@@ -845,7 +933,7 @@ document.getElementById('fishBtn').onclick = ()=>{
   toast('Buscando tu posición…');
   navigator.geolocation.getCurrentPosition(p=>quickFish([p.coords.latitude,p.coords.longitude]), e=>toast('Sin GPS: '+e.message), {enableHighAccuracy:true,timeout:20000});
 };
-updNav();
+updNav(); updMtn();
 
 // ---------- Estado de red, móvil y modo app (PWA) ----------
 const net = document.getElementById('net');
