@@ -1,7 +1,7 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='caspe-v3';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='caspe-core-v14';
+const CORE='caspe-core-v15';
 const FILES=['./','index.html','inicio.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','vista3d.html','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(

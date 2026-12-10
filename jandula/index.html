@@ -118,6 +118,7 @@ input[type=range]{width:100%}
 #fishBtn{width:auto!important;height:56px!important;border-radius:28px!important;padding:0 26px!important;background:#ff6b4a!important;border:0!important;font-size:19px!important}
 #btn3d{display:none}
 @media (pointer:coarse){.leaflet-control-zoom{display:none}}
+.leaflet-bottom.leaflet-left .leaflet-control-zoom{margin-bottom:calc(86px + env(safe-area-inset-bottom))}   /* encima del selector de mapa, solo en ordenador */
 .dlbl{font:600 11px/1 system-ui,sans-serif;color:#0d2a44;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none}
 .dlbl.deep{color:#fff;text-shadow:0 0 3px #0b2a5a,0 0 3px #0b2a5a}
 #fishSheet{position:fixed;inset:0;z-index:1700;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center}
@@ -295,7 +296,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 a</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 b</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -1237,7 +1238,7 @@ document.getElementById('hud').appendChild(document.getElementById('navBox'));
 document.getElementById('chipN').textContent = STKEY==='jd' ? 'Jándula' : 'Caspe';
 document.getElementById('mnuBtn').onclick = ()=> grpOpen==='menu' ? closeSheet() : openSheet('menu');
 document.getElementById('chip').onclick = ()=>document.getElementById('gps').click();
-if (map.zoomControl) map.zoomControl.setPosition('bottomright');
+if (map.zoomControl) map.zoomControl.setPosition('bottomleft');
 let verilT = 0, verilAt = null, verilP = null;
 function hudFix(p){
   const g = document.getElementById('chipG'), box = document.getElementById('spd');
