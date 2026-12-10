@@ -1,0 +1,20 @@
+name: Nivel diario de los embalses
+on:
+  schedule:
+    - cron: '23 7 * * *'     # cada día hacia las 8-9 h (hora de España)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  niveles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leer el % de Mequinenza y del Jándula
+        run: python3 .github/scripts/niveles.py
+      - name: Publicar niveles.json si ha cambiado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add niveles.json
+          git diff --cached --quiet || (git commit -m "Nivel diario de los embalses" && git push)

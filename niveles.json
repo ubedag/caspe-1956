@@ -1,0 +1,18 @@
+{
+ "caspe": {
+  "pct": 42.5,
+  "hm3": 583,
+  "capacidad": 1373.0,
+  "fecha": "2026-12-07",
+  "fuente": "embalses.net",
+  "leido": "2026-12-10T12:57Z"
+ },
+ "jandula": {
+  "pct": 56.0,
+  "hm3": 182,
+  "capacidad": 325.0,
+  "fecha": "2026-12-07",
+  "fuente": "embalses.net",
+  "leido": "2026-12-10T12:57Z"
+ }
+}
