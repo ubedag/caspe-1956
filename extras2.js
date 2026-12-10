@@ -32,7 +32,7 @@ function seccion(g, html, primero){ const d=document.createElement('div'); d.cla
 async function wxData(){
   let j=S('wx2',null);
   if (navigator.onLine && (!j || Date.now()-j._t > 3*3600e3)){
-    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&hourly=wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl&past_days=21&forecast_days=2&wind_speed_unit=kmh&timezone=auto`;
+    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&hourly=wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl&past_days=45&forecast_days=2&wind_speed_unit=kmh&timezone=auto`;
       const r=await fetch(u); if(r.ok){ j=await r.json(); j._t=Date.now(); SS('wx2',j); } }catch(e){}
   }
   return j;
@@ -47,22 +47,40 @@ function vientoAhora(j){
 
 // ================= 2. TEMPERATURA DEL AGUA Y ESTACIÓN DEL BLACK BASS =================
 // Agua superficial ≈ media del aire de los últimos días con inercia (constante ~10 días); sin datos, la normal del mes.
-const NORMAL = STKEY==='jd' ? [9,10,13,16,20,25,28,28,24,19,13,10] : [6,7,11,14,18,23,26,26,22,17,11,7];
+const NORMAL = STKEY==='jd' ? [9,10,13,16,20,25,28,28,24,19,13,10] : [9,9,11,14,18,22,25,26,24,20,16,12];
+// Medida real de referencia (sonda): corrige la estimación, con un peso que se va perdiendo en unas semanas.
+const AGUA_REF = STKEY==='jd' ? null : {t:16, fecha:'2026-12-10'};   // Caspe: 16 °C medidos por Antonio
+const TAU = STKEY==='jd' ? 12 : 25;   // días de inercia: Mequinenza, grande y hondo, se enfría y calienta muy despacio
 function tempAgua(j){
   const doy = d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
-  const hoy=new Date(), m=hoy.getMonth();
+  const hoy=new Date();
   const clim = (d)=>{ const t=doy(d)/365*12-0.5, i=Math.floor((t+12)%12), f=t-Math.floor(t); return NORMAL[i]*(1-f)+NORMAL[(i+1)%12]*f; };
-  let est=null, tend=0, fuente='normal de la época';
+  let est=null, tend=0, fuente='normal de la época'; const porDia={};
   if (j && j.daily && j.daily.temperature_2m_mean){
     const T=j.daily.temperature_2m_mean, D=j.daily.time; let w=null, hist=[];
-    for (let i=0;i<T.length;i++){ if (new Date(D[i])>hoy) break; if (T[i]==null) continue; w = w===null ? clim(new Date(D[i])) : w + (T[i]-w)/10; hist.push(w); }
-    if (w!==null){ est = w + 1.0; tend = hist.length>7 ? hist[hist.length-1]-hist[hist.length-8] : 0; fuente='temperatura del aire de las últimas 3 semanas'; }
+    for (let i=0;i<T.length;i++){ if (new Date(D[i])>hoy) break; if (T[i]==null) continue; w = w===null ? clim(new Date(D[i])) : w + (T[i]-w)/TAU; hist.push(w); porDia[D[i]]=w+1.0; }
+    if (w!==null){ est = w + 1.0; tend = hist.length>7 ? hist[hist.length-1]-hist[hist.length-8] : 0; fuente='temperatura del aire de las últimas semanas'; }
   }
   if (est===null){ est = clim(hoy); tend = clim(new Date(hoy.getTime()+7*864e5))-est; }
+  const modelo = est;
+  // Corrección con la última medida (la del usuario manda sobre la de referencia)
+  const med = S('AguaMed', null), ref = med || (AGUA_REF && {t:AGUA_REF.t, ts:new Date(AGUA_REF.fecha+'T12:00').getTime()});
+  let medida=null;
+  if (ref){
+    const dias = (Date.now()-ref.ts)/864e5;
+    const base = ref.est!=null ? ref.est : (porDia[new Date(ref.ts).toISOString().slice(0,10)] ?? clim(new Date(ref.ts)));
+    if (dias>=0 && dias<60){
+      const peso = Math.exp(-dias/20);
+      est = est + (ref.t-base)*peso;
+      medida = {t:ref.t, dias, tuya:!!med};
+      fuente = (dias<1 ? 'medida de hoy' : `medida de hace ${Math.round(dias)} día${Math.round(dias)===1?'':'s'}`) + (dias>=1?' corregida con el aire de estos días':'');
+    }
+  }
   est = Math.max(5, Math.min(31, est));
-  return {t:est, tend, fuente};
+  return {t:est, tend, fuente, modelo, medida};
 }
 function estacion(t, tend){
+  const mes=new Date().getMonth(); if (mes>=7 || mes===0) tend=Math.min(tend,-0.5);   // de agosto a enero el agua va de bajada: nunca es freza
   if (t<10)  return {f:'Invierno', d:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca lento (jig, drop shot, vinilo arrastrado) en las horas centrales, cuando más calienta el sol.'};
   if (t<15 && tend>=0) return {f:'Pre-freza', d:[3,7], tipos:['punta','cola','casa','veril'], txt:'El black bass sube hacia las colas y puntas que dan al norte (agua que se calienta antes). Paradas de 3-6 m junto a piedra o estructura. Crankbait, jerkbait y vinilo.'};
   if (t<15)  return {f:'Otoño tardío', d:[4,9], tipos:['veril','punta','casa','cola'], txt:'El agua se enfría: el pez baja a 4-9 m en veriles y puntas, siguiendo al pasto. Cucharilla, jig y vinilo.'};
@@ -71,12 +89,23 @@ function estacion(t, tend){
   if (t<25)  return {f:'Post-freza / principio de verano', d:[3,7], tipos:['punta','casa','veril','vegetacion'], txt:'Pez en la primera caída fuera de las zonas de freza: puntas, casas y muros a 3-7 m. Superficie al amanecer y al anochecer.'};
   return {f:'Verano', d:[5,10], tipos:['veril','casa','loma','punta'], txt:'Agua caliente: el pez se protege en la sombra y en veriles de 5-10 m, cerca de la termoclina (≈ 6-9 m). Pesca temprano y tarde; a mediodía, profundo y con sombra.'};
 }
-seccion('tiempo', `<h2>🌡 Agua y estación del black bass</h2><div id="agua2" class="card2">Calculando…</div>`, true);
+seccion('tiempo', `<h2>🌡 Agua y estación del black bass</h2><div id="agua2" class="card2">Calculando…</div>
+  <div class="row"><span>📟 Agua medida con la sonda</span><input id="aguaMed" type="number" step="0.1" min="0" max="35" inputmode="decimal" style="width:5em" placeholder="°C"><button id="aguaMedOk">Guardar</button></div>
+  <div class="hint">Si la apuntas, la app la usa en vez de la estimación y la va ajustando con el tiempo de los días siguientes.</div>`, true);
 let EST=null, TA=null;
+$('aguaMedOk').onclick = async ()=>{
+  const v=parseFloat(String($('aguaMed').value).replace(',','.'));
+  if (!(v>0 && v<36)) return toast('Escribe la temperatura en °C, por ejemplo 16');
+  const j=await wxData();
+  const m = tempAgua(j).modelo;   // estimación sin medidas en este momento
+  SS('AguaMed', {t:v, ts:Date.now(), est:m}); $('aguaMed').value='';
+  toast(`💧 Agua ${n1(v)} °C guardada`); pintaAgua(false);
+};
 async function pintaAgua(abrir){
   const j=await wxData(); TA=tempAgua(j); EST=estacion(TA.t, TA.tend);
   const termo = TA.t>=21 ? ' · termoclina hacia 6-9 m' : '';
-  $('agua2').innerHTML = `<b>💧 Agua ≈ ${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${EST.d[0]}-${EST.d[1]} m. Estimación a partir de la ${TA.fuente}; no es una medida.</span>`;
+  const esMedida = TA.medida && TA.medida.dias<1;
+  $('agua2').innerHTML = `<b>💧 Agua ${esMedida?'':'≈ '}${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${EST.d[0]}-${EST.d[1]} m. ${TA.medida ? 'Según la '+TA.fuente+'.' : 'Estimación a partir de la '+TA.fuente+'; no es una medida. Apunta la de la sonda para afinarla.'}</span>`;
   const k='agua-'+new Date().toDateString();
   if (abrir && !S(k,false)){ SS(k,true); setTimeout(()=>toast(`🌡 Agua ≈ ${n1(TA.t)} °C · ${EST.f}: busca ${EST.d[0]}-${EST.d[1]} m. Mira «Dónde pescar hoy» en 🎯`, 9000), 2500); }
   pintaSitios();
