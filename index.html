@@ -88,6 +88,54 @@ input[type=range]{width:100%}
 .nvT{opacity:.85;font-size:13px}
 #nvX{margin-left:auto;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:18px;width:36px;height:36px;flex:none}
 .leaflet-top.leaflet-left{top:env(safe-area-inset-top)}
+/* ---- estilo carta: cabecera, panel de velocidad, selector de mapa y + Pez ---- */
+#hud{position:absolute;z-index:1001;left:10px;top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100% - 76px));pointer-events:none}
+#hud>*{pointer-events:auto}
+.hrow{display:flex;gap:8px;align-items:center}
+.wbtn{background:#fff;color:#14202b;border:0;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#mnuBtn{width:48px;height:48px;border-radius:24px;font-size:22px;padding:0;flex:none}
+#chip{border-radius:24px;padding:6px 16px;line-height:1.15;text-align:left;min-height:48px}
+#chip b{display:block;font-size:16px}
+#chip small{font-size:12.5px;font-weight:600;color:#7a8794}
+#chip small.on{color:#1b8a3a}#chip small.on::before{content:'';display:inline-block;width:8px;height:8px;border-radius:4px;background:#22b14c;margin-right:5px}
+#spd{background:rgba(255,255,255,.96);color:#14202b;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:8px 4px 6px;display:none}
+.sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sg div{text-align:center;border-left:1px solid #dde3e8}.sg div:first-child{border-left:0}
+.sg b{display:block;font:700 30px/1 system-ui,-apple-system,sans-serif;color:#0a5bb0;font-variant-numeric:tabular-nums}
+.sg span{font-size:12px;color:#5d6b7a}
+#veril{display:none;color:#e4572e;font-weight:600;font-size:14px;border-top:1px solid #e6eaee;margin:6px 6px 0;padding:6px 4px 0;cursor:pointer}
+#hud #navBox{position:static;transform:none;width:auto}
+#cartaBtn{position:absolute;z-index:1000;left:12px;bottom:calc(18px + env(safe-area-inset-bottom));border-radius:28px;height:56px;padding:0 18px 0 14px;display:flex;align-items:center;gap:10px;text-align:left;line-height:1.1}
+#cartaBtn svg{flex:none}
+#cartaBtn small{display:block;font-size:11px;letter-spacing:.04em;color:#7a8794}
+#cartaBtn b{font-size:17px}
+#cartaMenu{position:absolute;z-index:1002;left:12px;bottom:calc(82px + env(safe-area-inset-bottom));background:#fff;color:#14202b;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.4);padding:6px;display:none;min-width:230px}
+#cartaMenu button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:10px 10px;border-radius:10px;font-size:15px;color:#14202b}
+#cartaMenu button.on{background:#e8f1fb;font-weight:600}
+#cartaMenu button span{font-size:20px;width:26px;text-align:center}
+#cartaMenu small{display:block;color:#5d6b7a;font-size:12px;font-weight:400}
+#fab{left:auto!important;right:12px}
+#fishBtn{width:auto!important;height:56px!important;border-radius:28px!important;padding:0 26px!important;background:#ff6b4a!important;border:0!important;font-size:19px!important}
+#btn3d{display:none}
+@media (pointer:coarse){.leaflet-control-zoom{display:none}}
+.dlbl{font:600 11px/1 system-ui,sans-serif;color:#0d2a44;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none}
+.dlbl.deep{color:#fff;text-shadow:0 0 3px #0b2a5a,0 0 3px #0b2a5a}
+#fishSheet{position:fixed;inset:0;z-index:1700;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center}
+#fishSheet .fs{background:var(--panel);color:var(--text);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:6px 18px calc(16px + env(safe-area-inset-bottom))}
+.fsHead{display:flex;align-items:center;justify-content:center;position:relative;padding:12px 0 6px}
+.fsHead b{font-size:17px}.fsHead button{position:absolute;right:0;width:36px;height:36px;border-radius:18px;padding:0;border:0;background:var(--border)}
+.fs h4{margin:14px 0 6px;font-size:15px}
+.kgBig{text-align:center;font:700 54px/1.1 system-ui,sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}
+.kgBig.empty{color:var(--muted)}.kgBig small{font-size:20px;color:var(--muted);margin-left:4px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{height:52px;font-size:22px;border-radius:12px;border:0;background:var(--bg);color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border-radius:22px;padding:9px 16px;border:0;background:var(--bg);color:var(--text);font-size:15px}
+.chips button.on{background:var(--accent);color:#fff}
+.fsFoot{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--panel);padding-top:8px}
+.fsFoot .primary{flex:1;height:50px;font-size:17px;border-radius:14px}
+.fsFoot .lnk{border:0;background:none;color:var(--muted);font-size:14px}
+
 </style>
 </head>
 <body>
@@ -247,7 +295,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 1956: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-09 b</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 a</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -271,14 +319,21 @@ input[type=range]{width:100%}
     <button id="cCancel">Cancelar</button><button id="cSave" class="primary">Guardar</button>
   </div>
 </div></div>
+<div id="fishSheet"><div class="fs" id="fsBox"></div></div>
 <div id="selCard"><button id="selX" aria-label="Cerrar">✕</button><div class="t" id="selT">📍 Punto seleccionado</div><div class="hint" id="selInfo"></div><div class="acts" id="selActs"></div></div>
 <div id="map">
   <div id="fab" style="position:absolute;left:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:900;display:flex;gap:10px">
-    <button id="fishBtn" title="Apuntar pez aquí" style="width:58px;height:58px;border-radius:29px;border:2px solid #fff;color:#fff;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#0a6ebd;font-size:16px">+ 🐟</button>
+    <button id="fishBtn" title="Apuntar pez aquí" style="width:58px;height:58px;border-radius:29px;border:2px solid #fff;color:#fff;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#0a6ebd;font-size:16px">+ Pez</button>
     <button id="btn3d" title="Ver en 3D" style="width:58px;height:58px;border-radius:29px;border:2px solid #fff;color:#fff;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#081830;font-size:15px">🗻 3D</button>
   </div>
   <div id="toast" style="position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:950;background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:18px;font-size:14px;display:none"></div>
+  <div id="hud">
+    <div class="hrow"><button id="mnuBtn" class="wbtn" aria-label="Menú">☰</button><button id="chip" class="wbtn" aria-label="GPS"><b id="chipN"></b><small id="chipG">GPS apagado</small></button></div>
+    <div id="spd"><div class="sg"><div><b id="sV">–</b><span>km/h</span></div><div><b id="sR">–</b><span>rumbo</span></div><div><b id="sM">0</b><span id="sMu">m hoy</span></div></div><div id="veril"></div></div>
+  </div>
   <div id="navBox"></div>
+  <button id="cartaBtn" class="wbtn" aria-label="Elegir mapa"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0a5bb0" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 16 10 5 10-5"/></svg><span><small>MAPA</small><b id="cartaN">Isobatas</b></span></button>
+  <div id="cartaMenu"></div>
   <div id="bar"></div>
   <div id="swipe"></div>
   <div class="tag" id="tagL">Antigua</div>
@@ -433,10 +488,17 @@ const showWater = document.getElementById('showWater'), opW = document.getElemen
 showWater.checked = store.get(STKEY+'WaterOn', true); opW.value = store.get(STKEY+'WaterOp', 75);
 const FONDO = META.fondo;
 let rasterOK = location.protocol.startsWith('http') && !!FONDO;
+let carta = store.get(STKEY+'Carta', 'iso');
+// colores de la carta: rojo en la orilla, amarillo y verde a media agua, azul en lo hondo
+const RAMPA = [[0,[215,48,39]],[1.5,[244,109,67]],[3,[253,174,97]],[5,[254,224,139]],[8,[217,239,139]],[12,[166,217,106]],[17,[102,194,165]],[23,[64,181,196]],[30,[44,143,214]],[40,[33,102,200]],[55,[42,63,168]],[75,[37,33,118]]];
+const LUT = (()=>{ const o=new Uint8Array(321*3); for(let i=0;i<=320;i++){ const d=i/4; let j=0; while(j<RAMPA.length-2 && d>RAMPA[j+1][0]) j++;
+  const [d0,c0]=RAMPA[j],[d1,c1]=RAMPA[j+1], t=Math.max(0,Math.min(1,(d-d0)/(d1-d0))); for(let q=0;q<3;q++) o[i*3+q]=Math.round(c0[q]+(c1[q]-c0[q])*t); } return o; })();
+const nivelCarta = ()=> H!==null ? H : (carta==='iso' ? CV.L : null);
 const AguaRaster = L.GridLayer.extend({
   createTile(c, done){
     const cv=document.createElement('canvas'); cv.width=cv.height=256; const ctx=cv.getContext('2d');
-    if (H===null){ setTimeout(()=>done(null,cv),0); return cv; }
+    const HH = nivelCarta();
+    if (HH===null){ setTimeout(()=>done(null,cv),0); return cv; }
     const tryZ = z=>{
       if (z<11){ done(null,cv); return; }
       const f=Math.pow(2,c.z-z), x=Math.floor(c.x/f), y=Math.floor(c.y/f), img=new Image();
@@ -447,11 +509,13 @@ const AguaRaster = L.GridLayer.extend({
           const im=ctx.getImageData(0,0,256,256), dpx=im.data, k=253/(FONDO.L-FONDO.H0);
           for(let i=0;i<dpx.length;i+=4){
             const v=dpx[i]; if(!v){ dpx[i+3]=0; continue; }
-            const zz=FONDO.H0+(v-1)/k, dep=H-zz;
+            const zz=FONDO.H0+(v-1)/k, dep=HH-zz;
             if (dep<=0){
               if (zz < FONDO.W){ const u=Math.min(1,(-dep)/15); dpx[i]=Math.round(196-40*u); dpx[i+1]=Math.round(172-42*u); dpx[i+2]=Math.round(132-40*u); dpx[i+3]=255; }  // fondo que queda en seco (las fotos lo muestran con agua)
               else dpx[i+3]=0;
               continue; }
+            if (carta==='iso'){ const q=Math.min(320,Math.round(dep*4))*3; dpx[i]=LUT[q]; dpx[i+1]=LUT[q+1]; dpx[i+2]=LUT[q+2]; dpx[i+3]=255; continue; }
+            if (carta==='hist'){ dpx[i]=120; dpx[i+1]=180; dpx[i+2]=225; dpx[i+3]=255; continue; }
             const t=Math.min(1,dep/25);                     // de claro (somero) a oscuro (25 m o más)
             dpx[i]=Math.round(86-75*t); dpx[i+1]=Math.round(170-109*t); dpx[i+2]=Math.round(220-128*t); dpx[i+3]=255;
           }
@@ -470,7 +534,7 @@ function drawWater(){
   waterLayer.clearLayers(); document.getElementById('opWV').textContent = opW.value+'%';
   store.set(STKEY+'WaterOn', showWater.checked); store.set(STKEY+'WaterOp', +opW.value);
   map.getPane('agua').style.opacity = opW.value/100;
-  if (H===null || !showWater.checked){ map.removeLayer(aguaR); return; }
+  if (nivelCarta()===null || !showWater.checked){ map.removeLayer(aguaR); return; }
   if (rasterOK){ if (!map.hasLayer(aguaR)) aguaR.addTo(map); else aguaR.redraw(); return; }
   map.removeLayer(aguaR);
   const ks = Object.keys(AGUA).map(Number).sort((a,b)=>a-b); if (!ks.length) return;
@@ -529,8 +593,23 @@ function drawIso(){
     const tip = d===null ? `Curva del mapa antiguo ${c.z} m` : d>0 ? `Mapa antiguo · curva ${c.z} m · ${d.toFixed(1)} m de profundidad` : `Mapa antiguo · curva ${c.z} m · en seco`;
     L.polyline(c.pts,{color:col,weight:2.5,opacity:.95}).bindTooltip(tip,{sticky:true}).addTo(isoLayer);
   });
-  isoLayer.addTo(map); renderCvList();
+  isoLayer.addTo(map); renderCvList(); drawLabels();
 }
+var lblLayer;
+function drawLabels(){
+  if (!lblLayer) lblLayer = L.layerGroup().addTo(map);
+  lblLayer.clearLayers();
+  if (carta!=='iso' || !showIso.checked || map.getZoom()<14) return;
+  const HH = nivelCarta(), vb = map.getBounds().pad(0.15), step = map.getZoom()>=16 ? 250 : map.getZoom()>=15 ? 450 : 800;
+  const put = (line, d)=>{ let acc=step/2;
+    for (let i=1;i<line.length;i++){ acc += distM(line[i-1],line[i]); if (acc>=step){ acc=0; const ll=line[i]; if (vb.contains(ll))
+      L.marker(ll,{interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="dlbl${d>=30?' deep':''}">${d}</div>`})}).addTo(lblLayer); } } };
+  const IE = META.isobatas_est || {};
+  Object.keys(IE).forEach(k=>{ const d=Math.round(HH-(+k)); if (d<=0) return; IE[k].forEach(c=>put(c,d)); });
+  if (map.getZoom()>=15) Object.keys(ISO).forEach(k=>{ const dd=HH-(+k); if (dd<=0 || Math.abs(dd-Math.round(dd))>0.01 || Math.round(dd)%2) return; ISO[k].forEach(c=>put(c.concat([c[0]]),Math.round(dd))); });
+  CVS.forEach(c=>{ const d=Math.round(HH-c.z); if (d>0) put(c.pts,d); });
+}
+map.on('zoomend moveend', ()=>{ clearTimeout(drawLabels._t); drawLabels._t=setTimeout(drawLabels,200); });
 let CVS = store.get(STKEY+'Cv', []);
 function renderCvList(){
   const list = document.getElementById('cvList'); if (!list) return; list.innerHTML='';
@@ -888,7 +967,21 @@ const RUTA = (()=>{
     let len=0; for(let q=1;q<pts.length;q++) len+=distM(pts[q-1],pts[q]);
     return {pts, len, level};
   }
-  return {load, find};
+  // veril: punto más cercano con pendiente fuerte bajo el agua (≥ 17°)
+  function veril(ll, level){
+    const g=G; if(!g) return null; const z=g.z, F=FONDO, k=253/(F.L-F.H0);
+    const pxm = 156543.03*Math.cos(ll[0]*Math.PI/180)/Math.pow(2,z), S=Math.max(1,Math.round(25/pxm));
+    const el=(x,y)=>{ const id=idOf(g,x,y); if(id<0) return null; const v=g.V[id]; if(!v) return null; const e=F.H0+(v-1)/k; return e<level-1?e:null; };
+    const px=Math.floor(lon2x(ll[1],z)), py=Math.floor(lat2y(ll[0],z)), RM=Math.ceil(2000/pxm);
+    const test=(x,y)=>{ const c=el(x,y); if(c===null) return null; const a=el(x+S,y), b=el(x-S,y), u=el(x,y+S), d=el(x,y-S); if(a===null||b===null||u===null||d===null) return null;
+      const sl=Math.hypot(a-b,u-d)/(2*S*pxm); return sl>=0.3 ? [Math.max(a,b,u,d), Math.min(a,b,u,d)] : null; };
+    for(let r=0;r<=RM;r++){ let best=null, bd=Infinity;
+      const tryC=(dx,dy)=>{ const t=test(px+dx,py+dy); if(t){ const dd=dx*dx+dy*dy; if(dd<bd){ bd=dd; best=[px+dx,py+dy,t]; } } };
+      for(let dy=-r;dy<=r;dy++){ if(Math.abs(dy)===r){ for(let dx=-r;dx<=r;dx++) tryC(dx,dy); } else { tryC(-r,dy); if(r) tryC(r,dy); } }
+      if(best){ const p=[y2lat(best[1]+.5,z), x2lon(best[0]+.5,z)]; return {ll:p, dist:distM(ll,p), dmin:level-best[2][0], dmax:level-best[2][1]}; } }
+    return null;
+  }
+  return {load, find, veril};
 })();
 
 // ---------- Ir en barca ----------
@@ -1045,7 +1138,7 @@ const follow = document.getElementById('follow');
 function bearing(a,b){ const t=Math.PI/180, y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t), x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t); return (Math.atan2(y,x)/t+360)%360; }
 function distM(a,b){ return Math.hypot((a[0]-b[0])*111320,(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180)); }
 document.getElementById('gps').onclick = ()=>{
-  if (watch!==null){ navigator.geolocation.clearWatch(watch); watch=null; if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;} document.getElementById('gps').textContent='🛰 Mi posición'; return; }
+  if (watch!==null){ navigator.geolocation.clearWatch(watch); watch=null; if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;} document.getElementById('gps').textContent='🛰 Mi posición'; hudFix(null); return; }
   if (!navigator.geolocation) return alert('GPS no disponible');
   let first=true; document.getElementById('gps').textContent='⏹ Parar GPS';
   watch = navigator.geolocation.watchPosition(p=>{
@@ -1058,7 +1151,7 @@ document.getElementById('gps').onclick = ()=>{
     meAcc.setLatLng(ll).setRadius(p.coords.accuracy);
     const kn = p.coords.speed!=null ? ` · ${(p.coords.speed*1.94384).toFixed(1)} nudos` : '';
     document.getElementById('coord').innerHTML = fmt(ll[0],ll[1]) + `<br>Rumbo ${heading.toFixed(0)}°${kn} · ±${p.coords.accuracy.toFixed(0)} m`;
-    addTrack(ll); updNav();
+    addTrack(ll); updNav(); hudFix(p);
     if(first){ map.setView(ll,17); first=false; } else if (follow.checked) map.panTo(ll,{animate:true});
   }, err=>alert('No se pudo obtener la posición: '+err.message), {enableHighAccuracy:true, maximumAge:2000});
 };
@@ -1127,8 +1220,8 @@ const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHT
 function quickFish(ll){
   const c={id:'C'+Date.now().toString(36), t:Date.now(), lat:ll[0], lon:ll[1], sp:store.get(STKEY+'LastSp','Black bass'), n:1, lure:store.get(STKEY+'LastLure',''), kg:null, cm:null, dep:null, note:'', wx:wxSnap()};
   catches.push(c); saveCatches();
-  toast(`🐟 ${esc(c.sp)} guardado aquí · <u id="qfEdit">añadir peso y cebo</u>`, 6000);
-  setTimeout(()=>{ const u=document.getElementById('qfEdit'); if(u) u.onclick=()=>openCatch([c.lat,c.lon],c); },50);
+  try{ navigator.vibrate && navigator.vibrate(60); }catch(e){}
+  fishSheet(c);
 }
 document.getElementById('fishBtn').onclick = ()=>{
   if (lastFix) return quickFish(lastFix);
@@ -1137,6 +1230,103 @@ document.getElementById('fishBtn').onclick = ()=>{
   navigator.geolocation.getCurrentPosition(p=>quickFish([p.coords.latitude,p.coords.longitude]), e=>toast('Sin GPS: '+e.message), {enableHighAccuracy:true,timeout:20000});
 };
 updNav(); updMtn();
+
+// ---------- Cabecera tipo carta náutica ----------
+document.getElementById('hud').appendChild(document.getElementById('navBox'));
+['hud','cartaBtn','cartaMenu','fab'].forEach(id=>{ const el=document.getElementById(id); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
+document.getElementById('chipN').textContent = STKEY==='jd' ? 'Jándula' : 'Caspe';
+document.getElementById('mnuBtn').onclick = ()=> grpOpen==='menu' ? closeSheet() : openSheet('menu');
+document.getElementById('chip').onclick = ()=>document.getElementById('gps').click();
+if (map.zoomControl) map.zoomControl.setPosition('bottomright');
+let verilT = 0, verilAt = null, verilP = null;
+function hudFix(p){
+  const g = document.getElementById('chipG'), box = document.getElementById('spd');
+  if (!p){ g.textContent='GPS apagado'; g.className=''; box.style.display='none'; return; }
+  g.textContent = `GPS ±${Math.round(p.coords.accuracy)} m`; g.className='on'; box.style.display='block';
+  const v = p.coords.speed; document.getElementById('sV').textContent = v==null ? '–' : (v*3.6).toFixed(1).replace('.',',');
+  document.getElementById('sR').textContent = v!=null && v>0.7 ? Math.round(heading)+'°' : '–';
+  const m = trkLen(); document.getElementById('sM').textContent = m<1000 ? Math.round(m) : (m/1000).toFixed(1).replace('.',',');
+  document.getElementById('sMu').textContent = m<1000 ? 'm hoy' : 'km hoy';
+  const ll = [p.coords.latitude,p.coords.longitude];
+  if (rasterOK && (!verilAt || distM(verilAt,ll)>40 || Date.now()-verilT>20000)){
+    verilT = Date.now(); verilAt = ll;
+    RUTA.load().then(()=>{
+      const v = RUTA.veril(ll, lvlNav()), el = document.getElementById('veril');
+      if (!v){ el.style.display='none'; verilP=null; return; }
+      verilP = v.ll; el.style.display='block';
+      const D8=['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'], dir=D8[Math.round(bearing(ll,v.ll)/45)%8];
+      const rg = `de ${Math.max(1,Math.round(v.dmin))} a ${Math.round(v.dmax)} m`;
+      el.textContent = v.dist<25 ? `↘ Estás sobre un veril (${rg})` : `→ Veril: ${v.dist<1000?Math.round(v.dist)+' m':(v.dist/1000).toFixed(1).replace('.',',')+' km'} al ${dir} (${rg})`;
+    }).catch(()=>{});
+  }
+}
+document.getElementById('veril').onclick = ()=>{ if (verilP) goTo(verilP[0], verilP[1], 'Veril'); };
+
+// ---------- Selector de mapa (cartas) ----------
+const CARTAS = [
+  ['iso','🌈','Isobatas','Profundidad en colores y cifras'],
+  ['hist','🕰', STKEY==='jd'?'2005 seco':'1956', STKEY==='jd'?'Foto con el embalse en sequía':'Río, caminos y bancales de antes'],
+  ['hoy','🌊','Agua de hoy','Foto actual y orilla al nivel puesto'],
+  ['foto','🛰','Foto actual','Ortofoto PNOA sin capas'],
+  ['3d','🗻','Vista 3D','El fondo y las orillas en relieve']];
+function setCarta(c, quiet){
+  if (c==='3d'){ document.getElementById('btn3d').click(); return; }
+  carta = c; store.set(STKEY+'Carta', c);
+  const C = CARTAS.find(x=>x[0]===c); document.getElementById('cartaN').textContent = C[2];
+  map.getContainer().style.background = c==='iso' ? '#eef0ec' : '';
+  if (c==='iso'){ opNow.value=0; opHist.value=0; showHs.checked=true; opHs.value=Math.max(+opHs.value,60); showWater.checked=true; opW.value=100; showIso.checked=true; }
+  if (c==='hist'){ histOnTop=true; opHist.value=100; opNow.value=100; showWater.checked=true; opW.value=45; }
+  if (c==='hoy'){ histOnTop=false; opNow.value=100; opHist.value=0; showWater.checked=true; opW.value=75; }
+  if (c==='foto'){ histOnTop=false; opNow.value=100; opHist.value=0; showWater.checked=false; }
+  opNow.oninput(); updHs(); drawWater(); if (map.hasLayer(aguaR)) aguaR.redraw(); drawIso();
+  if (!quiet && c==='iso' && H===null) toast('Sin nivel puesto: la carta se pinta con el embalse lleno. Pon el nivel en 💧.', 5000);
+  renderCartaMenu();
+}
+function renderCartaMenu(){
+  document.getElementById('cartaMenu').innerHTML = CARTAS.map(([k,i,t,d])=>`<button data-c="${k}" class="${k===carta?'on':''}"><span>${i}</span><div>${t}<small>${d}</small></div></button>`).join('');
+}
+document.getElementById('cartaBtn').onclick = ()=>{ const m=document.getElementById('cartaMenu'); m.style.display = m.style.display==='block' ? 'none' : 'block'; renderCartaMenu(); };
+document.getElementById('cartaMenu').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; document.getElementById('cartaMenu').style.display='none'; const c=b.dataset.c; setTimeout(()=>setCarta(c),0); };
+map.on('click', ()=>{ document.getElementById('cartaMenu').style.display='none'; });
+setCarta(carta, true);
+
+// ---------- + Pez: se guarda al instante y luego, si quieres, peso y cebo ----------
+const ESPECIES = ['Black bass','Carpa','Lucio','Barbo','Siluro','Lucioperca','Otro'];
+const CEBOS = ['Vinilo','Cangrejo','Spinnerbait','Crankbait','Jerkbait','Superficie','Jig'];
+function fishSheet(c){
+  const sh = document.getElementById('fishSheet'), box = document.getElementById('fsBox');
+  const d0 = new Date(c.t), hoy = catches.filter(x=>new Date(x.t).toDateString()===d0.toDateString()).sort((a,b)=>a.t-b.t), nth = hoy.indexOf(c)+1;
+  let kg = c.kg!=null ? String(c.kg).replace('.',',') : '', sp = c.sp, lure = c.lure||'';
+  const otro = lure && !CEBOS.includes(lure);
+  box.innerHTML = `<div class="fsHead"><b>Pez guardado · ${d0.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</b><button id="fsX" aria-label="Cerrar">✕</button></div>
+    <p class="hint" style="margin:4px 0 0">${nth<=1?'Primer pez de hoy.':`${nth}.º pez de hoy.`} Si quieres, apunta el peso y el cebo.</p>
+    <h4>Peso</h4><div class="kgBig" id="fsKg"></div>
+    <div class="pad" id="fsPad">${['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
+    <h4>Especie</h4><div class="chips" id="fsSp">${ESPECIES.map(x=>`<button class="${x===sp||(x==='Otro'&&!ESPECIES.includes(sp))?'on':''}">${x}</button>`).join('')}</div>
+    <h4>Cebo</h4><div class="chips" id="fsLu">${CEBOS.map(x=>`<button class="${x===lure?'on':''}">${x}</button>`).join('')}<button data-o="1" class="${otro?'on':''}">Otro…</button></div>
+    <input id="fsLuO" placeholder="¿Qué cebo?" value="${otro?esc(lure):''}" style="display:${otro?'block':'none'};margin-top:8px;width:100%">
+    <h4 style="color:var(--muted);font-weight:500">Nota (opcional)</h4><input id="fsNote" value="${esc(c.note||'')}" placeholder="estructura, profundidad, agua…" style="width:100%">
+    <div class="fsFoot"><button class="lnk" id="fsDel">Borrar</button><button class="lnk" id="fsMore">Más datos</button><button class="primary" id="fsOk">Guardar</button></div>`;
+  const show = ()=>{ const e=document.getElementById('fsKg'); e.className='kgBig'+(kg?'':' empty'); e.innerHTML = `${kg||'0,00'}<small>kg</small>`; };
+  show();
+  document.getElementById('fsPad').onclick = e=>{ const k=e.target.dataset.k; if(!k) return;
+    if (k==='⌫') kg=kg.slice(0,-1); else if (k===','){ if(!kg.includes(',')) kg=(kg||'0')+','; }
+    else { if (kg.includes(',') && kg.split(',')[1].length>=2) return; if (kg.replace(',','').length>=5) return; kg = (kg==='0'?'':kg)+k; }
+    show(); };
+  const chips = (id,f)=>{ document.getElementById(id).onclick = e=>{ const b=e.target.closest('button'); if(!b) return; document.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle('on',x===b)); f(b); }; };
+  chips('fsSp', b=>{ sp=b.textContent; });
+  chips('fsLu', b=>{ const o=!!b.dataset.o; document.getElementById('fsLuO').style.display=o?'block':'none'; lure = o ? document.getElementById('fsLuO').value.trim() : b.textContent; if(o) document.getElementById('fsLuO').focus(); });
+  document.getElementById('fsLuO').oninput = e=>{ lure = e.target.value.trim(); };
+  const close = ()=>{ sh.style.display='none'; };
+  const commit = ()=>{ const v=parseFloat(kg.replace(',','.')); c.kg = isNaN(v)?null:v; c.sp=sp; c.lure=lure; c.note=document.getElementById('fsNote').value.trim();
+    store.set(STKEY+'LastSp', c.sp); store.set(STKEY+'LastLure', c.lure); saveCatches(); };
+  document.getElementById('fsX').onclick = ()=>{ commit(); close(); };
+  document.getElementById('fsOk').onclick = ()=>{ commit(); close(); toast(`🐟 ${esc(cTxt(c))} guardado`); };
+  document.getElementById('fsMore').onclick = ()=>{ commit(); close(); openCatch([c.lat,c.lon], c); };
+  document.getElementById('fsDel').onclick = ()=>{ if(confirm('¿Borrar este pez?')){ catches = catches.filter(x=>x!==c); saveCatches(); close(); } };
+  sh.onclick = e=>{ if (e.target===sh){ commit(); close(); } };
+  sh.style.display = 'flex';
+}
 
 // ---------- Estado de red, móvil y modo app (PWA) ----------
 const net = document.getElementById('net');
@@ -1156,7 +1346,7 @@ function openSheet(g){
 }
 function closeSheet(){ grpOpen = null; side.classList.remove('open'); document.querySelectorAll('#bar button').forEach(b=>b.classList.remove('act')); }
 function collapseOnMobile(){ closeSheet(); }
-document.getElementById('bar').innerHTML = GRUPOS.map(([g,i,t])=>`<button data-g="${g}" title="${t}" aria-label="${t}"${g==='menu'?' class="menu"':''}>${i}</button>`).join('')
+document.getElementById('bar').innerHTML = GRUPOS.filter(g=>g[0]!=='menu').map(([g,i,t])=>`<button data-g="${g}" title="${t}" aria-label="${t}"${g==='menu'?' class="menu"':''}>${i}</button>`).join('')
   + '<button id="barGps" title="Mi posición" aria-label="Mi posición">🛰</button>';
 ['bar','navBox','fishBtn','toast'].forEach(id=>{ const el=document.getElementById(id); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
 document.getElementById('bar').onclick = e=>{ const b = e.target.closest('button'); if (!b) return;
