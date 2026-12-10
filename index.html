@@ -300,7 +300,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 1956: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 c</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 d</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -1016,6 +1016,7 @@ window.goTo = (lat,lon,name)=>{
 };
 // punto más cercano de la ruta a mi posición → siguiente punto de giro
 function onRoute(pts, me){
+  if (!pts || pts.length<2) return {off:0, next:0, rest:pts&&pts[0]?distM(me,pts[0]):0};   // destino = posición actual
   let best=Infinity, bi=0, bt=0;
   for(let i=0;i<pts.length-1;i++){
     const a=pts[i], b=pts[i+1], kx=111320*Math.cos(me[0]*Math.PI/180), ky=111320;
@@ -1414,5 +1415,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   };
 })();
 </script>
+<script src="extras.js"></script>
 </body>
 </html>
