@@ -1,0 +1,10 @@
+{
+  "appId": "es.basstracking.app",
+  "appName": "Bass Tracking",
+  "webDir": "www",
+  "server": {
+    "url": "https://ubedag.github.io/caspe-1956/inicio.html",
+    "allowNavigation": ["ubedag.github.io", "api.open-meteo.com", "www.ign.es"]
+  },
+  "android": { "allowMixedContent": false }
+}

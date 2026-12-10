@@ -40,6 +40,7 @@ function avisa(key, html, nivel='rojo', ms=0){
   alerta.querySelector('button').onclick = ()=>{ alerta.style.display='none'; alertaKey=null; silencio[key]=Date.now(); };
   alerta.style.display='block'; alertaKey=key; alertaT=Date.now();
   if (nuevo){ pita(nivel==='rojo'?3:2, nivel==='rojo'?988:740); vibra(nivel==='rojo'?[300,120,300,120,300]:[200,100,200]); }
+  if (nuevo && document.hidden && window.btNotify) window.btNotify('⚠️ Bass Tracking', alerta.innerText.replace('✕','').trim());   // app nativa con la pantalla apagada
   if (ms) setTimeout(()=>{ if(alertaKey===key) { alerta.style.display='none'; alertaKey=null; } }, ms);
 }
 const silencio = {};
