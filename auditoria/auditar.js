@@ -1,0 +1,119 @@
+/* Auditoría automática de Bass Tracking (Caspe y Jándula).
+   Uso:  python3 auditoria/simulado.py   (una vez)   y luego   node auditoria/auditar.js
+   Arranca un servidor local, abre las dos apps en tamaño móvil y de ordenador con datos simulados
+   (tiempo, clima, satélite, sonda) y comprueba cada función. Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
+const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), {spawn} = require('child_process');
+const RAIZ = path.resolve(__dirname, '..'), SIM = path.join(__dirname, '.simulado'), CAP = path.join(__dirname, 'capturas'), PORT = 8790;
+if (!fs.existsSync(SIM + '/datos.json')) { console.error('Primero: python3 auditoria/simulado.py'); process.exit(2); }
+const DATOS = JSON.parse(fs.readFileSync(SIM + '/datos.json')); fs.mkdirSync(CAP, {recursive: true});
+const informe = []; let fallos = 0, oks = 0;
+const ok = (emb, que, cond, det) => { const l = `${cond ? 'OK   ' : 'FALLO'} [${emb}] ${que}${det ? ' · ' + String(det).replace(/\s+/g, ' ').slice(0, 260) : ''}`; informe.push(l); console.log(l); cond ? oks++ : fallos++; };
+
+function meteo(url) {
+  const u = new URL(url), past = +(u.searchParams.get('past_days') || 0), fut = +(u.searchParams.get('forecast_days') || 7);
+  const hv = (u.searchParams.get('hourly') || '').split(',').filter(Boolean), dv = (u.searchParams.get('daily') || '').split(',').filter(Boolean);
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - past); const nd = past + fut;
+  const iso = t => new Date(t - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  const daily = {time: []}, hourly = {time: []}; dv.forEach(k => daily[k] = []); hv.forEach(k => hourly[k] = []);
+  for (let i = 0; i < nd; i++) { const t = d0.getTime() + i * 864e5; daily.time.push(iso(t).slice(0, 10));
+    dv.forEach(k => daily[k].push(k.includes('precip') ? (i % 6 === 0 ? 4 : 0) : k.includes('direction') ? 315 : k.includes('sunrise') || k.includes('sunset') ? iso(t + 8 * 3600e3) : 10)); }
+  for (let i = 0; i < nd * 24; i++) { const t = d0.getTime() + i * 3600e3, manana = (i >= (nd - 1) * 24 + 6 && i < (nd - 1) * 24 + 10); hourly.time.push(iso(t));
+    hv.forEach(k => hourly[k].push(k === 'visibility' ? (manana ? 300 : 20000) : k === 'relative_humidity_2m' ? (manana ? 99 : 70) : k === 'dew_point_2m' ? (manana ? 7 : 3) : k === 'temperature_2m' ? 8
+      : k.includes('direction') ? 315 : k.includes('cloud') ? 20 : k.includes('pressure') ? 1018 : k.includes('precip') || k.includes('cape') ? 0 : k.includes('code') ? 1 : 12)); }
+  return {daily, hourly, latitude: 41, longitude: 0};
+}
+function archivo(url) { const u = new URL(url), a = new Date(u.searchParams.get('start_date')), b = new Date(u.searchParams.get('end_date'));
+  const daily = {time: [], wind_speed_10m_max: [], wind_gusts_10m_max: [], wind_direction_10m_dominant: []};
+  for (let t = a.getTime(), i = 0; t <= b.getTime(); t += 864e5, i++) { const m = new Date(t).getMonth(); daily.time.push(new Date(t).toISOString().slice(0, 10));
+    daily.wind_speed_10m_max.push(i % 3 ? 12 : 28); daily.wind_gusts_10m_max.push(i % 3 ? 25 : 55); daily.wind_direction_10m_dominant.push(m === 11 ? (i % 4 ? 315 : 135) : (i % 2 ? 90 : 270)); }
+  return {daily}; }
+
+async function app(browser, emb, ruta, movil) {
+  const E = emb + (movil ? '·móvil' : '·pc');
+  const ctx = await browser.newContext(movil ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, timezoneId: 'Europe/Madrid', acceptDownloads: true}
+                                            : {viewport: {width: 1300, height: 900}, timezoneId: 'Europe/Madrid', acceptDownloads: true});
+  const p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim()));
+  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('consola: ' + m.text()); });
+  await ctx.route(/api\.open-meteo\.com/, r => r.fulfill({json: meteo(r.request().url())}));
+  await ctx.route(/archive-api\.open-meteo\.com/, r => r.fulfill({json: archivo(r.request().url())}));
+  await ctx.route(/planetarycomputer.*stac.*search/, r => r.fulfill({json: {features: [{id: 'S2_PRUEBA', properties: {datetime: '2026-12-08T11:00:00Z', 'eo:cloud_cover': 5}}]}}));
+  await ctx.route(/planetarycomputer.*tiles/, r => { const u = r.request().url(), m = u.match(/\/(\d+)\/(\d+)\/(\d+)@1x/), f = `${SIM}/sat/${emb}/${m[1]}/${m[2]}/${m[3]}.png`;
+    if (u.includes('B03-B08')) return fs.existsSync(f) ? r.fulfill({path: f, contentType: 'image/png', headers: {'access-control-allow-origin': '*'}}) : r.fulfill({status: 404});
+    r.fulfill({path: SIM + '/color.png', contentType: 'image/png', headers: {'access-control-allow-origin': '*'}}); });
+  await ctx.route(/(overpass|ign\.es|idee\.es|bathyria)/, r => r.fulfill({status: 503}));   // servicios externos fuera de la prueba
+  await p.goto(`http://localhost:${PORT}/${ruta}`); await p.waitForTimeout(8000);
+  const T = s => p.$eval(s, e => e.innerText.replace(/\n/g, ' / ')).catch(() => '');
+  const esp = (f, ms) => p.waitForFunction(f, null, {timeout: ms || 60000}).then(() => true).catch(() => false);
+
+  ok(E, 'arranca y pone el nivel automático', +(await p.$eval('#pct', e => e.value).catch(() => 0)) > 0);
+  // paneles: cada grupo se abre y se captura
+  const grupos = await p.evaluate(() => GRUPOS.map(g => g[0]).filter(g => g !== 'menu'));
+  for (const g of grupos) { await p.evaluate(g => openSheet(g), g); await p.waitForTimeout(400);
+    const n = await p.evaluate(g => [...document.querySelectorAll('#side .sec')].filter(s => s.dataset.g === g && s.offsetParent).length, g);
+    ok(E, `panel «${g}» se abre`, n > 0, `${n} secciones`); if (movil) await p.screenshot({path: `${CAP}/${emb}_movil_${g}.png`}); }
+  await p.evaluate(() => closeSheet());
+  // 1-2 extras2: agua, dónde pescar
+  ok(E, 'temperatura del agua', /°C/.test(await T('#agua2')), await T('#agua2'));
+  ok(E, 'dónde pescar hoy lista sitios', await p.$$eval('#hoyList .site', a => a.length) > 0);
+  // extras3
+  ok(E, 'ritmo del nivel', /cm\/día/.test(await T('#rit3')), await T('#rit3'));
+  ok(E, 'humedad y niebla', /humedad/.test(await T('#nb3')) && /Niebla probable/.test(await T('#nb3')), await T('#nb3'));
+  ok(E, 'viento típico del mes', /Lo normal/.test(await T('#vt3')), await T('#vt3'));
+  await p.evaluate(() => { const e = document.getElementById('riOn'); e.checked = true; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1000);
+  ok(E, 'recién inundadas', (await T('#riInfo')).length > 10, await T('#riInfo'));
+  await p.evaluate(() => { document.getElementById('smHora').value = 48; const o = document.getElementById('smOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
+  ok(E, 'sombra de las montañas', await esp(() => /% del agua en sombra|bajo el horizonte/.test(document.getElementById('smInfo').innerText)), await T('#smInfo'));
+  await p.evaluate(() => { const o = document.getElementById('smOn'); o.checked = false; o.dispatchEvent(new Event('change')); });
+  const ll = DATOS.puntos[emb];
+  await p.evaluate(ll => { map.setView(ll, 15); showSel(ll); }, ll);
+  await esp(() => { const e = document.getElementById('ctx3'); return e && !/Calculando/.test(e.innerText); });
+  const ctx3 = await T('#ctx3');
+  ok(E, 'contexto del punto (profundidad, orilla, tramo, sol)', /Profundidad/.test(ctx3) && /orilla/.test(ctx3) && /desde la presa/.test(ctx3) && /Sol directo|sol directo/.test(ctx3), ctx3);
+  const largo = await p.evaluate(() => btDebug3.GR.largo / 1000); ok(E, 'longitud del embalse por el agua razonable', largo > (emb === 'caspe' ? 40 : 8), `${largo.toFixed(1)} km`);
+  if (movil) await p.screenshot({path: `${CAP}/${emb}_movil_punto.png`});
+  await p.evaluate(() => hideSel());
+  // captura completa
+  await p.evaluate(ll => { openCatch(ll); document.getElementById('cCol').value = 'Verde calabaza'; document.getElementById('cTec').value = 'Texas'; document.getElementById('cSave').click(); }, ll);
+  await p.waitForTimeout(5000);
+  const c = await p.evaluate(() => { const c = catches[catches.length - 1]; return c && {color: c.color, tec: c.tec, est: c.est, ctx: c.ctx}; });
+  ok(E, 'captura guarda color, técnica y condiciones', c && c.color && c.tec && c.ctx && c.ctx.agua != null && c.ctx.tramo, JSON.stringify(c));
+  await p.evaluate(() => btDebug.renderStats()); await p.waitForTimeout(300);
+  ok(E, 'estadísticas nuevas', /Técnica/.test(await T('.st3')));
+  // + Pez rápido
+  const n0 = await p.evaluate(() => catches.length);
+  await p.evaluate(ll => quickFish(ll), ll); await p.waitForTimeout(4000);
+  ok(E, '«+ Pez» guarda y se completa solo', await p.evaluate(n => catches.length === n + 1 && !!catches[catches.length - 1].ctx, n0));
+  await p.evaluate(() => { const x = document.getElementById('fishSheet'); if (x) x.style.display = 'none'; });
+  // sonda Lowrance
+  await p.setInputFiles('#sdFile', `${SIM}/${emb}.sl2`); await p.waitForTimeout(3000);
+  ok(E, 'importa registro .sl2', /puntos de/.test(await T('#sdInfo')), await T('#sdInfo'));
+  // satélite
+  await p.evaluate(() => document.getElementById('satTur').click()); await p.waitForTimeout(4000);
+  ok(E, 'satélite: claridad del agua', /Sentinel-2/.test(await T('#satInfo')), await T('#satInfo'));
+  await p.evaluate(() => document.getElementById('satNiv').click());
+  await esp(() => !/Midiendo/.test(document.getElementById('satNivInfo').innerText), 120000);
+  const sn = await T('#satNivInfo'), m = sn.match(/cota ≈ ([\d,]+) m/), cs = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+  ok(E, 'satélite: nivel (error < 0,5 m con la imagen simulada)', Math.abs(cs - DATOS.cota_satelite[emb]) < 0.5, sn);
+  await p.evaluate(() => document.getElementById('satOff').click());
+  // GPX para la sonda
+  if (!movil) { const dl = p.waitForEvent('download', {timeout: 15000}).catch(() => null); await p.evaluate(() => document.getElementById('lwGo') && document.getElementById('lwGo').click()); const d = await dl;
+    if (d) { const f = await d.path(), s = fs.readFileSync(f, 'utf8'); ok(E, 'GPX para la Lowrance', /<gpx/.test(s) && (s.match(/<wpt/g) || []).length > 10, `${d.suggestedFilename()} · ${(s.match(/<wpt/g) || []).length} waypoints`); }
+    else ok(E, 'GPX para la Lowrance', false, 'no se descargó'); }
+  // avisos de poca agua simulando la barca
+  const av = await p.evaluate(async () => { const D = btDebug; if (!D.PEL || !D.PEL.length || H === null) return 'sin peligros'; const q = D.PEL.find(x => H - x.z > 0 && H - x.z < 1.5); if (!q) return 'sin peligro somero a este nivel';
+    lastFix = [q.ll[0] - 0.0003, q.ll[1]]; heading = 0; navSpd = 15; await D.vigilaAgua(); return document.body.innerText.includes('⚠️') ? 'aviso mostrado' : 'SIN aviso'; });
+  ok(E, 'aviso de bajos al navegar', av !== 'SIN aviso', av);
+  ok(E, 'sin errores de JavaScript', errs.length === 0, errs.slice(0, 6).join(' | '));
+  await ctx.close();
+}
+
+(async () => {
+  const srv = spawn('python3', ['-m', 'http.server', String(PORT)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
+  const b = await chromium.launch();
+  try { for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']]) for (const movil of [true, false]) {
+    try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } } }
+  finally { await b.close(); srv.kill(); }
+  informe.push(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`); console.log(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`);
+  fs.writeFileSync(path.join(__dirname, 'informe.txt'), informe.join('\n')); process.exit(fallos ? 1 : 0);
+})();
