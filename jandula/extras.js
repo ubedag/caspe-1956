@@ -34,10 +34,11 @@ function pita(n=2, f=880){ if(!S('AvSnd',true)||!actx) return; try{ for(let i=0;
 function vibra(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
 let alertaKey=null, alertaT=0;
 function avisa(key, html, nivel='rojo', ms=0){
+  if (alertaKey==='mob' && key!=='mob' && alerta.style.display!=='none') return;   // el hombre al agua no se tapa con otros avisos
   const nuevo = key!==alertaKey;
   alerta.className = nivel==='rojo' ? '' : 'amb';
   alerta.innerHTML = `<button aria-label="Cerrar">✕</button>${html}`;
-  alerta.querySelector('button').onclick = ()=>{ alerta.style.display='none'; alertaKey=null; silencio[key]=Date.now(); };
+  alerta.querySelector('button').onclick = ()=>{ if (key==='mob'){ if (!confirm('¿Ya habéis recogido a la persona? Se quita la marca 🆘.')) return; quitaMob(); } alerta.style.display='none'; alertaKey=null; silencio[key]=Date.now(); };
   alerta.style.display='block'; alertaKey=key; alertaT=Date.now();
   if (nuevo){ pita(nivel==='rojo'?3:2, nivel==='rojo'?988:740); vibra(nivel==='rojo'?[300,120,300,120,300]:[200,100,200]); }
   if (nuevo && document.hidden && window.btNotify) window.btNotify('⚠️ Bass Tracking', alerta.innerText.replace('✕','').trim());   // app nativa con la pantalla apagada
@@ -126,6 +127,7 @@ async function vigilaAgua(){
   if (pelH!==H || pelT!==thr()) pintaPeligros();
   if (!lastFix || !rasterOK) return;
   const v = navSpd||0, moving = v>1.0, T=thr();
+  if (v*3.6 < (+S('AvMinV',6)||0)){ if (alertaKey && alertaKey.startsWith('av') && Date.now()-alertaT>8000) quitaAviso('av'); return; }   // pescando despacio: sin pitidos
   const ahead = moving ? Math.min(400, Math.max(60, v*25)) : 25;
   // 1) fondo bajo y por delante
   let peor=null;
@@ -210,16 +212,17 @@ async function revisaTormenta(forzar){
   if (!tmOn.checked) return;
   let j=S('tm',null);
   if (navigator.onLine && (forzar || !j || Date.now()-j._t>20*60000)){
-    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=weather_code,wind_gusts_10m,wind_speed_10m,precipitation&forecast_hours=6&wind_speed_unit=kmh&timezone=auto`;
-      const r=await fetch(u); if(r.ok){ j=await r.json(); j._t=Date.now(); SS('tm',j); } }catch(e){}
+    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=weather_code,wind_gusts_10m,wind_speed_10m,precipitation&forecast_hours=24&wind_speed_unit=kmh&timezone=auto`;
+      const r=await fetch(u); if(r.ok){ const n=await r.json(); if (n && n.hourly && n.hourly.weather_code && n.hourly.wind_gusts_10m){ j=n; j._t=Date.now(); SS('tm',j); } } }catch(e){}
   }
-  if (!j || !j.hourly){ tmInfo.textContent='Sin previsión descargada todavía (necesita internet la primera vez).'; return; }
+  if (!j || !j.hourly || !j.hourly.weather_code){ tmInfo.textContent='Sin previsión descargada todavía (necesita internet la primera vez).'; return; }
   const h=j.hourly, now=Date.now(), G=+S('TmGust',40); let ev=null, maxG=0;
   for (let i=0;i<h.time.length;i++){ const t=new Date(h.time[i]).getTime(); if (t<now-3600e3 || t>now+3*3600e3) continue;
     maxG=Math.max(maxG,h.wind_gusts_10m[i]||0); const wc=h.weather_code[i];
     if (!ev && (wc>=95 || (h.wind_gusts_10m[i]||0)>=G || (h.precipitation[i]||0)>=4))
       ev={t, tipo: wc>=95?'⛈ Tormenta':(h.wind_gusts_10m[i]||0)>=G?`💨 Rachas de ${Math.round(h.wind_gusts_10m[i])} km/h`:`🌧 Lluvia fuerte (${h.precipitation[i]} mm/h)`}; }
   const edad = Math.round((now-(j._t||now))/60000);
+  if (!h.time.some(x=>{ const t=new Date(x).getTime(); return t>=now-3600e3 && t<=now+3*3600e3; })){ tmInfo.innerHTML=`<b style="color:#e65100">⚠️ SIN DATOS de tormenta</b>: la última previsión es de hace ${Math.round(edad/60)} h y ya no cubre las próximas horas. Busca cobertura para actualizarla.`; return; }
   if (ev){
     const cuando = ev.t<=now ? 'ahora' : 'hacia las '+hhmm(ev.t);
     tmInfo.innerHTML=`<b>Aviso:</b> ${ev.tipo} ${cuando}. Previsión de hace ${edad} min.`;
@@ -309,25 +312,30 @@ map.on('click', e=>{
 // «➕ Añadir al recorrido» en las fichas de punto y en los globos
 const _showSel = showSel;
 showSel = function(ll){ _showSel(ll); const a=$('selActs'); if (a && !a.querySelector('.plb')){ const b=document.createElement('button'); b.className='plb'; b.textContent='➕ Recorrido'; b.onclick=()=>{ btPlanAdd(ll[0],ll[1],'Parada '+(plan.length+1)); hideSel(); }; a.appendChild(b); } };
-map.on('popupopen', e=>{ const el=e.popup.getElement().querySelector('.leaflet-popup-content'); if(!el || el.querySelector('.plb')) return; const ll=e.popup.getLatLng(), t=(el.querySelector('b')?.textContent||'Parada').slice(0,40).replace(/'/g,'');
+map.on('popupopen', e=>{ const el=e.popup.getElement().querySelector('.leaflet-popup-content'); if(!el || el.querySelector('.plb')) return; const ll=e.popup.getLatLng(), t=(el.querySelector('b')?.textContent||'Parada').slice(0,40).replace(/['"\\<>]/g,'');
   const d=document.createElement('div'); d.className='plb'; d.innerHTML=`<button onclick="btPlanAdd(${ll.lat},${ll.lng},'${t}')">➕ Añadir al recorrido</button>`; el.appendChild(d); });
 
 // ================= 7. HOMBRE AL AGUA =================
+let mobMk=null;
+function pintaMob(p){ if (mobMk) map.removeLayer(mobMk);
+  mobMk=L.marker(p.ll,{icon:L.divIcon({className:'',html:'<div style="font-size:30px;filter:drop-shadow(0 0 4px #fff)">🆘</div>',iconSize:[32,32],iconAnchor:[16,16]}),zIndexOffset:2000}).bindTooltip('Hombre al agua · '+hhmm(p.t)).addTo(map);
+  avisa('mob', `🆘 HOMBRE AL AGUA · ${hhmm(p.t)}<small>Posición marcada. Guiándote de vuelta al punto. Cierra este aviso cuando esté a bordo.</small>`); }
+function quitaMob(){ SS('Mob',null); if (mobMk){ map.removeLayer(mobMk); mobMk=null; } }
 $('mobBtn').onclick=()=>{
-  const go = ll=>{ const p={ll, t:Date.now()}; SS('Mob',p);
-    L.marker(ll,{icon:L.divIcon({className:'',html:'<div style="font-size:30px;filter:drop-shadow(0 0 4px #fff)">🆘</div>',iconSize:[32,32],iconAnchor:[16,16]}),zIndexOffset:2000}).bindTooltip('Hombre al agua · '+hhmm(p.t)).addTo(map);
-    vibra([500,200,500,200,500]); pita(4,1200);
-    avisa('mob', `🆘 HOMBRE AL AGUA · ${hhmm(p.t)}<small>Posición marcada. Guiándote de vuelta al punto.</small>`);
+  const go = ll=>{ const p={ll, t:Date.now()}; SS('Mob',p); alertaKey=null;
+    vibra([500,200,500,200,500]); pita(4,1200); pintaMob(p);
     goTo(ll[0],ll[1],'🆘 Hombre al agua'); closeSheet(); };
   if (lastFix) go(lastFix);
   else if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>go([p.coords.latitude,p.coords.longitude]),()=>toast('Sin GPS: no se pudo marcar la posición'),{enableHighAccuracy:true,timeout:10000});
 };
 
+{ const p=S('Mob',null); if (p && p.ll && Date.now()-p.t<24*3600e3) setTimeout(()=>{ pintaMob(p); if (!navTarget) goTo(p.ll[0],p.ll[1],'🆘 Hombre al agua'); }, 2500); }
+
 // ================= 8. DIARIO DE SALIDAS =================
 function renderDiario(){
   const dias={};
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); const m=k.match(new RegExp('^'+STKEY+'trk_(\\d{4}-\\d{2}-\\d{2})$')); if(m){ const t=store.get(k,[]); if(t&&t.length>1) (dias[m[1]]=dias[m[1]]||{}).trk=t; } } }catch(e){}
-  ((typeof catches!=='undefined'&&catches)||[]).forEach(c=>{ const d=new Date(c.t).toISOString().slice(0,10); (dias[d]=dias[d]||{}); (dias[d].peces=dias[d].peces||[]).push(c); });
+  ((typeof catches!=='undefined'&&catches)||[]).forEach(c=>{ const d=diaLocal(c.t); (dias[d]=dias[d]||{}); (dias[d].peces=dias[d].peces||[]).push(c); });
   const ks=Object.keys(dias).sort().reverse();
   $('diario').innerHTML = ks.length ? ks.map(d=>{ const o=dias[d], t=o.trk||[], P=o.peces||[];
     let km=0; for(let i=1;i<t.length;i++) km+=distM(t[i-1],t[i]);

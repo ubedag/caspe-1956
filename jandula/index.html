@@ -277,7 +277,7 @@ input[type=range]{width:100%}
 
   </div>
 <div class="sec" data-g="nav"><h2>🧭 Navegación y rastro</h2>
-  <div class="hint" id="navInfo">Toca cualquier icono del mapa y pulsa «Llévame aquí»: verás la línea, la distancia y el rumbo (también sin cobertura).</div>
+  <div class="hint" id="navInfo">Toca cualquier icono del mapa y pulsa «🧭 Ir en barca»: verás la línea, la distancia y el rumbo (también sin cobertura).</div>
   <div class="row"><button id="navStop" style="display:none">✕ Quitar destino</button></div>
   <div class="row"><label>Velocidad de crucero <input id="cruise" type="number" min="3" max="120" step="1" inputmode="numeric" style="width:64px"> km/h</label></div>
   <div class="hint">Se usa para calcular cuánto tardas cuando estás parado; navegando se usa tu velocidad real.</div>
@@ -300,7 +300,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 a</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 b</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -347,9 +347,10 @@ input[type=range]{width:100%}
 </div>
 
 <script>
+const diaLocal = (d=new Date())=>{ const x=new Date(d); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; };
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ if (window.btSinEspacio) window.btSinEspacio(k, v); } }
 };
 const DET = window.DETECCIONES || {meta:{}, puntos:[], lineas:[]};
 const META = DET.meta || {};
@@ -704,7 +705,7 @@ const AST = (()=>{
   }
   return {day};
 })();
-const wxDate = document.getElementById('wxDate'); wxDate.value = new Date().toISOString().slice(0,10);
+const wxDate = document.getElementById('wxDate'); wxDate.value = diaLocal();
 const CEN = BOUNDS.getCenter();
 const hm = t => t ? t.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}) : '—';
 const fase = p => p<0.03||p>0.97?'🌑 Luna nueva':p<0.22?'🌒 Creciente':p<0.28?'🌓 Cuarto creciente':p<0.47?'🌔 Gibosa creciente':p<0.53?'🌕 Luna llena':p<0.72?'🌖 Gibosa menguante':p<0.78?'🌗 Cuarto menguante':'🌘 Menguante';
@@ -724,7 +725,7 @@ let lastWx = null;
 function wxSnap(){
   let t = '';
   try{
-    const now = new Date(), key = now.toISOString().slice(0,10);
+    const now = new Date(), key = diaLocal(now);
     const j = (lastWx && lastWx.hourly.time[0].startsWith(key)) ? lastWx : store.get(STKEY+'wx_'+key, null);
     if (j){ const h=j.hourly, i=Math.min(h.time.length-1, now.getHours()); t = `${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} km/h, ${Math.round(h.pressure_msl[i])} hPa`; }
     const il = AST.day(now, CEN.lat, CEN.lng).il; t += (t?', ':'') + `luna ${Math.round(il.frac*100)}%`;
@@ -931,7 +932,7 @@ const RUTA = (()=>{
   const idOf = (g,px,py)=>{ const tx=(px>>8)-(g.x0>>8), ty=(py>>8)-(g.y0>>8); if(tx<0||ty<0||tx>=g.tw||ty>=g.th) return -1; const s=g.slot[ty*g.tw+tx]; return s<0?-1:s*65536+(py&255)*256+(px&255); };
   function find(fromLL, toLL, level){
     const g = G, z = g.z, F = FONDO, k = 253/(F.L-F.H0);
-    const vt = 1 + (level - 0.6 - F.H0)*k;                       // al menos ~0,6 m de agua bajo el casco
+    const vt = 1 + (level - (+store.get(STKEY+'Calado',1.2)||1.2) - F.H0)*k;   // calado de la barca + margen (Navegación)
     const ok = id => { if (id<0) return false; const v=g.V[id]; return v>0 && v<vt; };
     const P = ll=>[Math.floor(lon2x(ll[1],z)), Math.floor(lat2y(ll[0],z))];
     const pxm = 156543.03*Math.cos(fromLL[0]*Math.PI/180)/Math.pow(2,z), RMAX = Math.ceil(200/pxm);
@@ -1062,14 +1063,14 @@ function updNav(){
 const cruiseIn=document.getElementById('cruise'); cruiseIn.value=store.get(STKEY+'Cruise',30);
 cruiseIn.oninput=()=>{ const v=+cruiseIn.value; if(v>=3&&v<=120){ store.set(STKEY+'Cruise',v); updNav(); } };
 document.getElementById('navStop').onclick = ()=>{ navTarget=null; navRoute=null; store.set(STKEY+'Nav',null); updNav(); };
-const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/'/g,'')}')">🧭 Ir en barca</button>`;
+const goBtn = (la,lo,n)=>`<br><button onclick="goTo(${la},${lo},'${String(n).replace(/['"\\<>]/g,'')}')">🧭 Ir en barca</button>`;
 map.on('popupopen', e=>{
   const ll=e.popup.getLatLng(), el=e.popup.getElement().querySelector('.leaflet-popup-content');
   if (el && !el.querySelector('.gobtn')){ const t=(el.querySelector('b')?.textContent||'Destino').slice(0,40); const d=document.createElement('div'); d.className='gobtn'; d.innerHTML=goBtn(ll.lat,ll.lng,t); el.appendChild(d); }
 });
 
 // ---------- Rastro del día ----------
-const today = ()=>new Date().toISOString().slice(0,10);
+const today = ()=>diaLocal();
 let track = store.get(STKEY+'trk_'+today(), []); const trkLine = L.polyline(track,{color:'#ffea00',weight:3,opacity:.9}).addTo(map);
 const trkOn = document.getElementById('trkOn'); trkOn.checked = store.get(STKEY+'TrkOn', true); trkOn.onchange=()=>store.set(STKEY+'TrkOn',trkOn.checked);
 const trkLen = ()=>track.reduce((a,p,i)=>i?a+distM(track[i-1],p):0,0);
@@ -1149,9 +1150,9 @@ const follow = document.getElementById('follow');
 function bearing(a,b){ const t=Math.PI/180, y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t), x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t); return (Math.atan2(y,x)/t+360)%360; }
 function distM(a,b){ return Math.hypot((a[0]-b[0])*111320,(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180)); }
 document.getElementById('gps').onclick = ()=>{
-  if (watch!==null){ navigator.geolocation.clearWatch(watch); watch=null; if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;} document.getElementById('gps').textContent='🛰 Mi posición'; hudFix(null); return; }
+  if (watch!==null){ navigator.geolocation.clearWatch(watch); watch=null; if(me){map.removeLayer(me);map.removeLayer(meAcc);me=null;} document.getElementById('gps').textContent='🛰 Mi posición'; hudFix(null); store.set(STKEY+'GpsOn', 0); return; }
   if (!navigator.geolocation) return alert('GPS no disponible');
-  let first=true; document.getElementById('gps').textContent='⏹ Parar GPS';
+  let first=true; document.getElementById('gps').textContent='⏹ Parar GPS'; store.set(STKEY+'GpsOn', Date.now());
   watch = navigator.geolocation.watchPosition(p=>{
     const ll=[p.coords.latitude,p.coords.longitude]; lastFix = ll; lastSpd = p.coords.speed;
     { // velocidad suavizada: la del GPS o, si no la da, la calculada con las últimas posiciones
@@ -1173,6 +1174,9 @@ document.getElementById('gps').onclick = ()=>{
   }, err=>alert('No se pudo obtener la posición: '+err.message), {enableHighAccuracy:true, maximumAge:2000});
 };
 
+setTimeout(async()=>{ const t=store.get(STKEY+'GpsOn',0); if (!t || Date.now()-t>12*3600e3 || watch!==null || !navigator.geolocation) return;
+  try{ if (navigator.permissions){ const st=await navigator.permissions.query({name:'geolocation'}); if (st.state!=='granted') return; } }catch(e){}
+  document.getElementById('gps').click(); toast('🛰 GPS reactivado: estaba encendido antes de cerrar la app.'); }, 1500);
 // ---------- Capturas ----------
 let catches = store.get('jdCatches', []);
 const catchLayer = L.layerGroup().addTo(map), dlg = document.getElementById('catchDlg');
@@ -1228,6 +1232,7 @@ document.getElementById('catchCsv').onclick = ()=>{
 renderCatches();
 // ---------- Vista 3D ----------
 document.getElementById('btn3d').onclick = ()=>{
+  if ((watch!==null || navTarget) && !confirm('Vas a salir del mapa a la vista 3D. El GPS y los avisos se pararán hasta que vuelvas. ¿Seguir?')) return;
   const c=map.getCenter(), q=new URLSearchParams({lat:c.lat.toFixed(5), lon:c.lng.toFixed(5), z:map.getZoom(), capa:'antigua', n:'Jándula', w:CV.W});
   if (H!==null) q.set('h', H.toFixed(2));
   location.href='vista3d.html?'+q.toString();
@@ -1376,7 +1381,11 @@ document.getElementById('shClose').onclick = closeSheet;
   side.addEventListener('touchmove',e=>{ if(y0!==null && e.touches[0].clientY-y0>90 && innerWidth<=700){ y0=null; closeSheet(); } },{passive:true}); })();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
-  let reloaded=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!reloaded){ reloaded=true; location.reload(); } });
+  const habia = !!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if (reloaded || !habia) return;                       // primera visita: no hace falta recargar
+    if (watch!==null || navTarget){ toast('🔄 Hay una versión nueva de la app: se pondrá cuando cierres y abras la app (no se recarga mientras navegas).', 8000); return; }
+    reloaded=true; location.reload(); });
 }
 
 // ---------- Descarga completa para uso sin conexión (iPhone / web) ----------

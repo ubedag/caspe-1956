@@ -80,14 +80,21 @@ function tempAgua(j){
   return {t:est, tend, fuente, modelo, medida};
 }
 function estacion(t, tend){
-  const mes=new Date().getMonth(); if (mes>=7 || mes===0) tend=Math.min(tend,-0.5);   // de agosto a enero el agua va de bajada: nunca es freza
-  if (t<10)  return {f:'Invierno', d:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca lento (jig, drop shot, vinilo arrastrado) en las horas centrales, cuando más calienta el sol.'};
-  if (t<15 && tend>=0) return {f:'Pre-freza', d:[3,7], tipos:['punta','cola','casa','veril'], txt:'El black bass sube hacia las colas y puntas que dan al norte (agua que se calienta antes). Paradas de 3-6 m junto a piedra o estructura. Crankbait, jerkbait y vinilo.'};
-  if (t<15)  return {f:'Otoño tardío', d:[4,9], tipos:['veril','punta','casa','cola'], txt:'El agua se enfría: el pez baja a 4-9 m en veriles y puntas, siguiendo al pasto. Cucharilla, jig y vinilo.'};
-  if (t<20 && tend>=-0.3) return {f:'Freza', d:[1,3.5], tipos:['cola','casa','vegetacion','punta'], txt:'Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. Pesca de vista y señuelos lentos; respeta los nidos.'};
-  if (t<20)  return {f:'Otoño', d:[2,6], tipos:['cola','punta','casa','vegetacion'], txt:'Persigue al pez pasto hacia las colas y orillas con viento. Señuelos rápidos: spinnerbait, crankbait, superficie al amanecer.'};
-  if (t<25)  return {f:'Post-freza / principio de verano', d:[3,7], tipos:['punta','casa','veril','vegetacion'], txt:'Pez en la primera caída fuera de las zonas de freza: puntas, casas y muros a 3-7 m. Superficie al amanecer y al anochecer.'};
-  return {f:'Verano', d:[5,10], tipos:['veril','casa','loma','punta'], txt:'Agua caliente: el pez se protege en la sombra y en veriles de 5-10 m, cerca de la termoclina (≈ 6-9 m). Pesca temprano y tarde; a mediodía, profundo y con sombra.'};
+  const mes=new Date().getMonth(), jd=STKEY==='jd';
+  const otono = mes>=7 && mes<=11, invierno = mes<=1;          // de agosto a diciembre el agua va de bajada
+  if (otono || mes===0) tend=Math.min(tend,-0.5);
+  const sur = jd ? 'las orillas y reculas que miran al sur, al abrigo del viento' : 'las orillas y reculas que miran al sur (la orilla norte de cada recula), al abrigo del cierzo';
+  const termo = jd ? '6-10 m' : '8-12 m (cambia con los desembalses)';
+  const frezaVentana = jd ? 'En el Jándula suele ser de marzo a abril.' : 'En Caspe suele ser de abril a mayo.';
+  if (t<10)  return {f:'Invierno', d:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca muy lento (jig de fútbol, drop shot, blade bait, jerkbait suspending con paradas largas) en las horas centrales, cuando más calienta el sol, y en el agua al sol.'};
+  if (t<15 && otono) return {f:'Otoño tardío', d:[4,9], tipos:['veril','punta','casa','cola'], txt:'El agua se enfría: el pez baja a 4-9 m en veriles y puntas, siguiendo al pasto. Jerkbait suspending, lipless, cuchara de jigging o blade bait, jig de fútbol y drop shot.'};
+  if (t<15 && (invierno || tend<0)) return {f:'Final del invierno', d:[5,10], tipos:['veril','punta','casa','loma'], txt:`Pez todavía hondo, pero en los días de sol empieza a moverse hacia las primeras caídas junto a las zonas de freza, sobre todo en ${sur}. Jerkbait suspending muy lento, jig y drop shot.`};
+  if (t<15) return {f:'Pre-freza', d:[3,7], tipos:['punta','cola','casa','veril'], txt:`El black bass sube hacia ${sur}: es el agua que antes se calienta. Paradas de 3-6 m junto a piedra, grava o estructura. Jerkbait, crankbait, lipless y jig.`};
+  if (t<20 && otono) return {f:'Otoño', d:[2,6], tipos:['cola','punta','casa','vegetacion'], txt:'Persigue al pez pasto hacia las colas y orillas con viento. Señuelos rápidos: spinnerbait, crankbait, lipless, swimbait y superficie al amanecer.'};
+  if (t<20) return {f:'Freza', d:[1,3.5], tipos:['cola','casa','vegetacion','punta'], txt:`Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. ${frezaVentana} Pesca de vista y señuelos lentos (texas, tubo, wacky); los machos cuidan el nido: si sacas uno, devuélvelo en el acto si la normativa del tramo lo permite.`};
+  if (t<25 && otono) return {f:'Principio de otoño', d:[2,6], tipos:['punta','cola','vegetacion','casa'], txt:'El agua empieza a enfriarse y el pez sale a comer pez pasto a puntas, colas y orillas batidas por el viento. Superficie (stickbait, popper), spinnerbait, crankbait y swimbait.'};
+  if (t<25)  return {f:'Post-freza / principio de verano', d:[3,7], tipos:['punta','casa','veril','vegetacion'], txt:'Pez en la primera caída fuera de las zonas de freza: puntas, casas y muros a 3-7 m. Superficie al amanecer y al anochecer; rana en el matorral inundado.'};
+  return {f:'Verano', d:[5,10], tipos:['veril','casa','loma','punta'], txt:`Agua caliente: el pez busca la sombra y los veriles por encima de la termoclina (≈ ${termo}; mírala en la sonda: debajo apenas hay oxígeno ni pez). Superficie y rana al alba y al anochecer, de día profundo y en sombra; en julio y agosto la noche también da peces.`};
 }
 seccion('tiempo', `<h2>🌡 Agua y estación del black bass</h2><div id="agua2" class="card2">Calculando…</div>
   <div class="row"><span>📟 Agua medida con la sonda</span><input id="aguaMed" type="number" step="0.1" min="0" max="35" inputmode="decimal" style="width:5em" placeholder="°C"><button id="aguaMedOk">Guardar</button></div>
@@ -118,10 +125,11 @@ seccion('sitios', `<h2>⭐ Dónde pescar hoy</h2>
   <div id="hoyList"></div>`, true);
 const hoyLayer=L.layerGroup();
 let SITIOS=[];
-function clase(tipo){ if (['CASA','NAVE','CORRAL','IGL','RUINA','MOLINO','ESTACION','POZO','ERA'].includes(tipo)) return 'casa'; if (['MURO','PRESA','PTE'].includes(tipo)) return 'casa'; if (['ROCA','AFLORAMIENTO','MAJANO'].includes(tipo)) return 'punta'; return 'casa'; }
+function clase(tipo){ if (tipo==='OTRO'||tipo==='ERA') return 'otro'; if (tipo==='ARB'||tipo==='ARBOL'||tipo==='ARBOLEDA') return 'vegetacion'; if (['CASA','NAVE','CORRAL','IGL','RUINA','MOLINO','ESTACION','POZO'].includes(tipo)) return 'casa'; if (['MURO','PRESA','PTE'].includes(tipo)) return 'casa'; if (['ROCA','AFLORAMIENTO','MAJANO'].includes(tipo)) return 'punta'; return 'casa'; }
 function candidatos(){
   const C=[]; const P=META.pesca||{};
-  (DET.puntos||[]).forEach(p=>{ if(!(p.bajo_agua||p.orilla)) return; const z=p.z!=null?p.z:p.ze; if(z==null) return; C.push({ll:[p.lat,p.lon], z, tipo:clase(p.tipo), nom:(typeof nom==='function'?nom(p.tipo):p.tipo), ico:(typeof ico==='function'?ico(p.tipo):'🏠'), est:p.z==null}); });
+  const desc = (typeof discarded!=='undefined' && discarded) || new Set();
+  (DET.puntos||[]).forEach(p=>{ if(!(p.bajo_agua||p.orilla) || p.dudosa || desc.has(p.id)) return; const z=p.z!=null?p.z:p.ze; if(z==null) return; C.push({ll:[p.lat,p.lon], z, tipo:clase(p.tipo), nom:(typeof nom==='function'?nom(p.tipo):p.tipo), ico:(typeof ico==='function'?ico(p.tipo):'🏠'), est:p.z==null}); });
   (P.puntas||[]).forEach(q=>{ const z=q.z!=null?q.z:q.ze; if(z!=null) C.push({ll:q.p, z, tipo:'punta', nom:'Punta', ico:'🔺'}); });
   (P.colas||[]).forEach(q=>{ const ll=q.p||q; C.push({ll, z:q.z!=null?q.z:(q.ze!=null?q.ze:null), tipo:'cola', nom:'Cola de recula', ico:'🎯'}); });
   (P.lomas||[]).forEach(q=>{ const z=q.z!=null?q.z:q.ze; if(z!=null) C.push({ll:q.p, z, tipo:'loma', nom:'Loma sumergida', ico:'⛰'}); });
@@ -162,6 +170,11 @@ function pintaSitios(){
     const ti=EST.tipos.indexOf(s.tipo); if (ti>=0){ p+=3-ti*0.6; }
     if (pu && pu.tipos[s.tipo]) { p+=Math.min(2.5, pu.tipos[s.tipo]/Math.max(1,pu.n)*6); why.push('te ha dado peces'); }
     if (w && w.v>=8 && (s.tipo==='punta'||s.tipo==='cola'||s.tipo==='veril')){ p+=0.6; }
+    if (s.tipo==='otro') p-=1.5;
+    if (s.tipo==='vegetacion') p+=0.8;                                     // el matorral inundado casi siempre tiene pez
+    const rt = window.btDebug3 && btDebug3.ritmo && btDebug3.ritmo(), cmd = rt && (rt.d1||rt.d7) ? (rt.d1||rt.d7).cmd : 0;
+    if (cmd<-8 && (s.tipo==='cola' || (prof!=null && prof<2.5))){ p-=2; why.push('el nivel baja: mejor más hondo'); }
+    if (cmd>8 && (s.tipo==='cola' || s.tipo==='vegetacion')){ p+=1.5; why.push('el nivel sube: entra a lo recién mojado'); }
     if (desde){ const d=distM(desde,s.ll); p -= Math.min(3, d/4000); s._d=d; }
     return {...s, p, prof, why};
   }).filter(Boolean).sort((a,b)=>b.p-a.p);
@@ -239,8 +252,8 @@ async function ataque(ll){
   let best=null;
   for (let b=0;b<360;b+=30){ const p=dest(ll,b,25), c=await cv(p); if(!c||c.tierra||H===null) continue; const prof=H-c.z; if(prof<2) continue;
     let s=prof*0.15;                                       // un poco más hondo es mejor para la barca
-    if (w && w.v>=6){ const dif=Math.abs(((b-w.dir+540)%360)-180); s+= (180-dif)/60; }   // a barlovento: el viento te acerca
-    if (sol.alt>5){ const sombra=(sol.az+180)%360, dif=Math.abs(((b-sol.az+540)%360)-180); s+= (dif<70?0.8:0); }   // con el sol a la espalda, lanzas hacia la sombra
+    if (w && w.v>=6){ const dif=Math.abs(((b-(w.dir+180)+540)%360)-180); s+= (180-dif)/90; }   // a sotavento: el viento te aleja del sitio en vez de echarte encima
+    if (sol.alt>5){ const dif=Math.abs(((b-sol.az+540)%360)-180); s+= dif<60 ? -1.2 : 0.4; }   // sin el sol a la espalda: tu sombra no cae sobre el sitio
     if (!best || s>best.s) best={b, s, p, prof}; }
   return {best, w, sol, prof0};
 }
@@ -252,8 +265,8 @@ window.btAtaque = async (la,lo)=>{
   L.marker(a.best.p,{icon:L.divIcon({className:'',html:'<div style="font-size:24px;filter:drop-shadow(0 0 3px #000)">🚤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(ataqueLayer);
   const w=a.w, sol=a.sol;
   const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~25 m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${dir8((a.best.b+180)%360)}</b>.`
-    + (w&&w.v>=6 ? `<br>🌬 Viento del ${dir8(w.dir)} (${Math.round(w.v)} km/h): ${Math.abs(((a.best.b-w.dir+540)%360)-180)<60?'quedas a barlovento, el viento te acerca despacio; ancla o usa el motor eléctrico.':'te sujeta de costado; corrige con el eléctrico.'}` : '<br>🌬 Poco viento: acércate en silencio con el eléctrico.')
-    + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: la sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>; lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
+    + (w&&w.v>=6 ? `<br>🌬 Viento del ${dir8(w.dir)} (${Math.round(w.v)} km/h): ${Math.abs(((a.best.b-w.dir+540)%360)-180)<60?'quedas a sotavento: el viento te aleja del sitio en vez de echarte encima; sujeta con el eléctrico o el ancla y lanza contra el viento con un señuelo pesado.':'te sujeta de costado; corrige con el eléctrico y no te dejes caer encima del sitio.'}` : '<br>🌬 Poco viento: acércate en silencio con el eléctrico.')
+    + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: te pongo con el sol de cara o de lado para que tu sombra y la de la barca no caigan sobre el sitio${STKEY==='jd'?' (en agua clara espanta mucho)':''}. La sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>: lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
     + (a.prof0!=null ? `<br>La estructura está a ${n1(a.prof0)} m.` : '')
     + `<br><button onclick="goTo(${a.best.p[0]},${a.best.p[1]},'Posición de ataque')">🧭 Llévame a la posición</button>`;
   L.popup({maxWidth:300}).setLatLng(ll).setContent(txt).openOn(map);
@@ -321,7 +334,7 @@ if (typeof openCatch==='function'){ const _oc=openCatch; openCatch=function(ll,c
 const diario=$('diario');
 if (diario){ new MutationObserver(async()=>{ if(diario._busy) return; diario._busy=true;
   const C=(typeof catches!=='undefined'?catches:[])||[];
-  for (const div of diario.querySelectorAll('[data-d]')){ if(div.querySelector('.fotosD')) continue; const d=div.dataset.d; const con=C.filter(c=>c.foto && new Date(c.t).toISOString().slice(0,10)===d); if(!con.length) continue;
+  for (const div of diario.querySelectorAll('[data-d]')){ if(div.querySelector('.fotosD')) continue; const d=div.dataset.d; const con=C.filter(c=>c.foto && diaLocal(c.t)===d); if(!con.length) continue;
     const s=document.createElement('div'); s.className='fotosD'; div.appendChild(s); for(const c of con){ const b=await fotoGet(c.id); if(b) s.insertAdjacentHTML('beforeend',`<img class="thumb" src="${URL.createObjectURL(b)}" title="${esc(cTxt(c))}">`); } }
   diario._busy=false; }).observe(diario,{childList:true}); }
 
@@ -367,12 +380,15 @@ async function nivelAuto(forzar){
   try{
     const r=await fetch((STKEY==='jd'?'../':'')+'niveles.json',{cache:'no-cache'}); if(!r.ok) throw 0; const j=await r.json(); const e=j[STKEY==='jd'?'jandula':'caspe']; if(!e||e.pct==null) throw 0;
     $('nvInfo').innerHTML=`Dato del ${new Date(e.fecha).toLocaleDateString('es-ES')}: <b>${e.pct}%</b>${e.hm3?` (${e.hm3} hm³)`:''} · fuente ${esc(e.fuente||'')}.`;
+    const dias=(Date.now()-new Date(e.fecha+'T12:00').getTime())/864e5;
+    if (dias>2.5){ $('nvInfo').innerHTML+=` <b style="color:#e65100">⚠️ Dato de hace ${Math.round(dias)} días</b>: no lo pongo solo; compruébalo y escríbelo a mano.`; return; }
     if (!nvAuto.checked) return;
     const manual=S('PctManualT',0), pctIn=$('pct'); if(!pctIn) return;
-    if (forzar || Date.now()-manual>36*3600e3 || pctIn.value===''){ if (String(pctIn.value)!==String(e.pct)){ pctIn.value=e.pct; pctIn.dispatchEvent(new Event('input')); SS('PctManualT',0); toast(`🤖 Nivel de hoy: ${e.pct}%`); } }
+    if (forzar || Date.now()-manual>36*3600e3 || pctIn.value===''){ if (String(pctIn.value)!==String(e.pct)){ pctIn.value=e.pct; pctIn.dispatchEvent(new Event('input')); SS('PctManualT',0); toast(`🤖 Nivel del ${new Date(e.fecha).toLocaleDateString('es-ES')}: ${e.pct}%`); } }
   }catch(err){ $('nvInfo').textContent='Todavía no hay dato automático publicado (o no hay conexión). Escribe el % a mano.'; }
 }
 const pctIn=$('pct'); if (pctIn) pctIn.addEventListener('change', ()=>SS('PctManualT',Date.now()));
+const cotaIn_=$('cotaIn'); if (cotaIn_) ['change','input'].forEach(ev=>cotaIn_.addEventListener(ev, ()=>SS('PctManualT',Date.now())));
 setTimeout(()=>nivelAuto(false), 3000);
 
 // arranque

@@ -33,8 +33,9 @@ async function app(browser, emb, ruta, movil) {
   const ctx = await browser.newContext(movil ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, timezoneId: 'Europe/Madrid', acceptDownloads: true}
                                             : {viewport: {width: 1300, height: 900}, timezoneId: 'Europe/Madrid', acceptDownloads: true});
   const p = await ctx.newPage(), errs = [];
+  p.on('dialog', d => d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined));   // preguntas de la app (fecha del registro, confirmaciones): se aceptan
   p.on('pageerror', e => errs.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim()));
-  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('consola: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|Blocked call to navigator.vibrate/.test(m.text())) errs.push('consola: ' + m.text()); });
   await ctx.route(/api\.open-meteo\.com/, r => r.fulfill({json: meteo(r.request().url())}));
   await ctx.route(/archive-api\.open-meteo\.com/, r => r.fulfill({json: archivo(r.request().url())}));
   await ctx.route(/planetarycomputer.*stac.*search/, r => r.fulfill({json: {features: [{id: 'S2_PRUEBA', properties: {datetime: '2026-12-08T11:00:00Z', 'eo:cloud_cover': 5}}]}}));
@@ -104,6 +105,20 @@ async function app(browser, emb, ruta, movil) {
   const av = await p.evaluate(async () => { const D = btDebug; if (!D.PEL || !D.PEL.length || H === null) return 'sin peligros'; const q = D.PEL.find(x => H - x.z > 0 && H - x.z < 1.5); if (!q) return 'sin peligro somero a este nivel';
     lastFix = [q.ll[0] - 0.0003, q.ll[1]]; heading = 0; navSpd = 15; await D.vigilaAgua(); return document.body.innerText.includes('⚠️') ? 'aviso mostrado' : 'SIN aviso'; });
   ok(E, 'aviso de bajos al navegar', av !== 'SIN aviso', av);
+  // modo pesca: despacio no pita el aviso de fondo
+  const lento = await p.evaluate(async () => { const D = btDebug; const q = D.PEL.find(x => H - x.z > 0 && H - x.z < 1.5); if (!q) return 'sin peligro';
+    document.getElementById('alerta') && (document.getElementById('alerta').style.display = 'none'); lastFix = [q.ll[0], q.ll[1]]; navSpd = 0.5; await D.vigilaAgua();
+    const a = document.getElementById('alerta'); return a && a.style.display === 'block' && /⚠️/.test(a.innerText) ? 'PITA' : 'callado'; });
+  ok(E, 'modo pesca: a 2 km/h no pita el aviso de fondo', lento !== 'PITA', lento);
+  // ruta sin nivel: aviso claro
+  const sinNivel = await p.evaluate(async () => { const pc = document.getElementById('pct'), v = pc.value; pc.value = ''; pc.dispatchEvent(new Event('input')); lastFix = map.getCenter() && [map.getCenter().lat, map.getCenter().lng];
+    goTo(lastFix[0] + 0.002, lastFix[1], 'prueba'); await new Promise(r => setTimeout(r, 800)); const t = document.getElementById('toast').innerText; document.getElementById('navStop').click(); pc.value = v; pc.dispatchEvent(new Event('input')); return t; });
+  ok(E, 'ruta sin nivel avisa', /No hay nivel/.test(sinNivel), sinNivel);
+  // hombre al agua: sobrevive a una recarga
+  await p.evaluate(ll => { lastFix = ll; document.getElementById('mobBtn').click(); }, ll); await p.waitForTimeout(800);
+  await p.reload(); await p.waitForTimeout(7000);
+  const mob = await p.evaluate(() => ({marca: !!document.querySelector('.leaflet-marker-pane') && document.querySelector('.leaflet-marker-pane').innerHTML.includes('🆘'), aviso: (document.getElementById('alerta') || {}).innerText || ''}));
+  ok(E, 'hombre al agua sigue marcado tras recargar', mob.marca && /HOMBRE AL AGUA/.test(mob.aviso), JSON.stringify(mob));
   ok(E, 'sin errores de JavaScript', errs.length === 0, errs.slice(0, 6).join(' | '));
   await ctx.close();
 }

@@ -64,8 +64,11 @@ function cotaEn(ms){   // cota interpolada en una fecha (null si no hay datos ta
 }
 function ritmo(){
   const s=serie(); if (s.length<2) return null; const u=s[s.length-1];
-  const r = h => { const t0=u.t-h*3600e3; let b=null; for (const p of s) if (p.t<=u.t-h*0.5*3600e3 && (!b || Math.abs(p.t-t0)<Math.abs(b.t-t0))) b=p;
-    if (!b) return null; const dd=(u.t-b.t)/864e5; return {cmd:(u.z-b.z)*100/dd, hm3d:(u.hm3-b.hm3)/dd, dias:dd, desde:b}; };
+  const r = h => {   // recta de regresión con todas las lecturas del periodo (las horarias tienen ±15 cm de ruido)
+    const v=s.filter(p=>p.t>=u.t-h*1.15*3600e3); if (v.length<2) return null; const dd=(u.t-v[0].t)/864e5; if (dd<h/24*0.45) return null;
+    const n=v.length, mt=v.reduce((a,p)=>a+p.t,0)/n, mz=v.reduce((a,p)=>a+p.z,0)/n, mh=v.reduce((a,p)=>a+p.hm3,0)/n;
+    let sxx=0, sxz=0, sxh=0; v.forEach(p=>{ const x=(p.t-mt)/864e5; sxx+=x*x; sxz+=x*(p.z-mz); sxh+=x*(p.hm3-mh); });
+    return sxx>0 ? {cmd:sxz/sxx*100, hm3d:sxh/sxx, dias:dd, desde:v[0], n} : null; };
   return {u, d1:r(24), d7:r(24*7), d30:r(24*30)};
 }
 const tendencia = () => { const r=ritmo(); const v=r && (r.d1||r.d7); if(!v) return null; return v.cmd>3?'sube':v.cmd<-3?'baja':'estable'; };
@@ -90,6 +93,7 @@ function pintaRitmo(){
   const v=r.d1||r.d7, q=v ? v.hm3d*1e6/86400 : null;
   let txt;
   if (!v) txt='';
+  else if (v.cmd<-20) txt='⚠️ Desembalse fuerte: el pez abandona lo somero muy deprisa y se pega a la primera caída honda. Cuidado también con bajos que ayer cubrían.';
   else if (v.cmd<-8) txt='Bajando deprisa: el pez se separa de la orilla y se coloca en la primera caída, puntas y veriles. Evita las colas muy someras.';
   else if (v.cmd<-3) txt='Bajando: el pez se retira poco a poco de lo somero; busca la primera caída junto a la estructura.';
   else if (v.cmd>8) txt='Subiendo deprisa: el pez entra a comer en lo recién inundado (matorral, hierba, tierra nueva). Activa «Recién inundadas» en Capas.';
@@ -381,13 +385,15 @@ $('sdFile').onchange=async e=>{
   const off=+($('sdOff').value||0);
   for (const f of fs){
     try{ $('sdInfo').textContent=`Leyendo ${f.name}…`;
-      const r=parseSL(await f.arrayBuffer()), t=f.lastModified||Date.now();
+      const r=parseSL(await f.arrayBuffer());
+      const fd=prompt(`¿Qué día grabaste «${f.name}»? (AAAA-MM-DD)\nLa fecha del archivo puede ser la de cuando lo copiaste.`, diaLocal(f.lastModified||Date.now()));
+      if (fd===null) continue; const t=new Date(fd+'T12:00').getTime(); if (isNaN(t)){ alert('Fecha no válida: '+fd); continue; }
       let hz = $('sdH').value!=='' ? +String($('sdH').value).replace(',','.') : cotaEn(t);
       if (hz===null) hz = nivelAhora()!==null ? nivelAhora() : null;
       if (hz===null){ alert('Pon el nivel del embalse del día del registro (o el % en Nivel del agua).'); return; }
       let n=0; for (const [la,lo,dep] of r.pts){ const k=sKey(la,lo), zb=hz-dep-off; const i=celdas.get(k);
         if (i!==undefined){ const p=SONDAS.pts[i]; p[2]=(p[2]*p[4]+zb)/(p[4]+1); p[4]++; } else { celdas.set(k,SONDAS.pts.length); SONDAS.pts.push([la,lo,zb,dep+off,1]); n++; } }
-      SONDAS.files.push({name:f.name, t, n, hz, temp:r.temp});
+      SONDAS.files.push({name:f.name, t, n, hz, temp:r.temp});   // t = día de la grabación que ha dicho el pescador
       if (r.temp!=null && Date.now()-t<3*864e5){ const tw=D2().tempAgua; SS('AguaMed',{t:Math.round(r.temp*10)/10, ts:t, est: tw ? tw(S('wx2',null)).modelo : r.temp}); toast(`💧 Agua de tu sonda: ${n1(r.temp)} °C`); }
       toast(`📟 ${f.name}: ${n.toLocaleString('es-ES')} puntos nuevos (${r.formato}, nivel ${n1(hz)} m)`, 6000);
     }catch(err){ alert(`${f.name}: ${err.message||err}`); }
@@ -426,9 +432,9 @@ if (typeof showSel==='function'){ const _ss=showSel; showSel=function(ll){ _ss(l
 // ===================================================================================================
 // 7. FICHA DE CAPTURA COMPLETA Y CONTEXTO AUTOMÁTICO
 // ===================================================================================================
-const COLORES=['Verde calabaza','Negro-azul','Blanco / perla','Chartreuse','Rojo / cangrejo','Marrón','Natural pez (shad)','Morado','Dorado','Plata'];
-const TECNICAS=['Texas','Carolina','Drop shot','Neko','Wacky','Ned rig','Jig','Spinnerbait','Chatterbait','Crankbait','Lipless','Jerkbait','Superficie','Swimbait','Cucharilla'];
-const ESTRUCT=['Punta','Cola de recula','Veril / caída','Loma','Casa o ruina','Muro','Árbol / matorral','Roca / cortado','Puente','Camino viejo','Cauce viejo','Orilla plana','Aguas abiertas'];
+const COLORES=['Verde calabaza','Watermelon / red flake','Negro-azul','Junebug','Blanco / perla','Chartreuse','Cangrejo rojo','Marrón','Natural pez (shad)','Ayu / sexy shad','Ghost / transparente','Morado','Dorado','Plata'];
+const TECNICAS=['Texas','Carolina','Free rig','Drop shot','Neko','Wacky','Ned rig','Tubo','Jig','Jig de fútbol','Spinnerbait','Chatterbait','Underspin','Crankbait','Lipless','Jerkbait','Blade bait','Spybait','Popper','Stickbait / walking','Rana / frog','Swimbait','Cucharilla'];
+const ESTRUCT=['Punta','Cola de recula','Veril / caída','Loma','Isla','Casa o ruina','Muro','Árbol / matorral','Línea de vegetación','Roca / cortado','Escollera','Pontón o embarcadero','Puente','Camino viejo','Cauce viejo','Pared de la presa','Orilla plana','Pez suspendido / pasto','Aguas abiertas'];
 (()=>{ const box=document.querySelector('#catchDlg .box'), nota=$('cNote'); if (!box||!nota) return;
   const lbl=nota.closest('label'); const d=document.createElement('div');
   d.innerHTML = `<div class="row" style="gap:8px"><label style="flex:1">Color del señuelo<input id="cCol" list="cols3"></label><label style="flex:1">Técnica<input id="cTec" list="tecs3"></label></div>
@@ -625,9 +631,51 @@ async function pintaClima(){
   el.innerHTML = rosa(o.sect) + `Lo normal: viento del <b>${d1}${nombre(d1)}</b> (${n0(ord[0][0]/o.n*100)} % de los días) y del ${d2}${nombre(d2)} (${n0(ord[1][0]/o.n*100)} %).`
     + `<br>Máximas medias de <b>${n0(o.v/o.n)} km/h</b>, rachas de ${n0(o.g/o.n)} km/h. Unos <b>${dias} días al mes</b> pasan de 20 km/h${df?`, casi siempre del <b>${df}</b>`:''}.`
     + (df ? `<br>💡 Las orillas que miran al ${df} son las que más se baten este mes: allí se acumula el pez pasto (y la ola). Para refugiarte, las que miran al ${dir8(['N','NE','E','SE','S','SO','O','NO'].indexOf(df)*45+180)}.` : '')
+    + `<br>⚠️ Son medias de una malla de unos 30 km: ${STKEY==='jd'?'en el cañón el viento se encauza y las rachas son mayores':'en el valle el cierzo da rachas de 60-80 km/h y en los tramos largos y abiertos la ola se levanta en minutos'}. Mira siempre la previsión del día y el aviso de tormenta.`
     + `<br><span class="hint">Datos de ${c.años} (Open-Meteo, reanálisis ERA5).</span>`;
 }
 vtMes.onchange=pintaClima;
+
+// ===================================================================================================
+// 11. SEGURIDAD AL NAVEGAR: calado, modo pesca, pantalla encendida, ruta sin nivel
+// ===================================================================================================
+seccion('nav', `<h2>🛟 Ajustes de seguridad</h2>
+  <div class="row"><label style="flex:1">Calado de la barca + margen (m)<input id="sgCal" type="number" step="0.1" min="0.4" max="5" inputmode="decimal"></label>
+  <label style="flex:1">Avisos de fondo desde (km/h)<input id="sgV" type="number" step="1" min="0" max="40" inputmode="numeric"></label></div>
+  <div class="hint">Las rutas solo pasan por donde hay al menos ese calado de agua (el fondo es de 1956: deja margen). Por debajo de la velocidad indicada (pescando con el eléctrico) no pita el aviso de fondo; pon 0 para que avise siempre.</div>
+  <label><input type="checkbox" id="sgWake"> Mantener la pantalla encendida mientras el GPS está activo</label>`);
+const sgCal=$('sgCal'), sgV=$('sgV'), sgWake=$('sgWake');
+sgCal.value=store.get(STKEY+'Calado',1.2); sgV.value=S('AvMinV',6); sgWake.checked=S('Wake',true);
+sgCal.onchange=()=>{ const v=+String(sgCal.value).replace(',','.'); if (v>=0.4 && v<=5){ store.set(STKEY+'Calado',v); if (typeof navTarget!=='undefined' && navTarget && typeof calcRoute==='function') calcRoute(false); } };
+sgV.onchange=()=>{ const v=+sgV.value; if (v>=0 && v<=40) SS('AvMinV',v); };
+sgWake.onchange=()=>SS('Wake',sgWake.checked);
+let wl=null; setInterval(async()=>{ const quiere = sgWake.checked && typeof watch!=='undefined' && watch!==null && !document.hidden;
+  try{ if (quiere && !wl && navigator.wakeLock){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; }); }
+       else if (!quiere && wl){ await wl.release(); wl=null; } }catch(e){} }, 4000);
+if (typeof calcRoute==='function'){ const _cr=calcRoute; let avisado=0; calcRoute=async function(...a){
+  if (H===null && Date.now()-avisado>60e3){ avisado=Date.now(); aviso('⚠️ <b>No hay nivel del embalse puesto</b>: la ruta se calcula con el embalse LLENO y puede cruzar zonas que hoy están en seco. Pon el % en 💧 Nivel.', 12000); }
+  return _cr.apply(this,a); }; }
+// sin espacio en el móvil: limpiar cachés viejas y rastros antiguos, y avisar si aun así no cabe
+function limpiaAlmacen(fuerte){
+  const hoy=diaLocal(), lim=diaLocal(Date.now()-(fuerte?20:60)*864e5); let n=0;
+  try{ for (let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); let m;
+    if ((m=k.match(/^(cx|jd)wx_(\d{4}-\d{2}-\d{2})$/)) && m[2]<hoy){ localStorage.removeItem(k); n++; continue; }
+    if ((m=k.match(/^(cx|jd)trk_(\d{4}-\d{2}-\d{2})$/)) && m[2]<lim){ const t=JSON.parse(localStorage.getItem(k)||'[]'); if (t.length>300 && !t._s){ const r=t.filter((p,j)=>j%5===0||j===t.length-1); localStorage.setItem(k, JSON.stringify(r)); n++; } } } }catch(e){}
+  return n;
+}
+let sinEsp=0; window.btSinEspacio=(k,v)=>{ limpiaAlmacen(true); try{ localStorage.setItem(k, JSON.stringify(v)); return; }catch(e){}
+  if (Date.now()-sinEsp>60e3){ sinEsp=Date.now(); aviso('⚠️ <b>La memoria de la app está llena</b> y no se ha podido guardar el último cambio. Haz una copia de seguridad (⚙️ Más) y borra rastros viejos.', 15000); } };
+setTimeout(()=>limpiaAlmacen(false), 8000);
+
+// ===================================================================================================
+// 12. NORMATIVA Y BIOSEGURIDAD (recordatorio)
+// ===================================================================================================
+seccion('mas', `<h2>📜 Antes de salir: normativa y bioseguridad</h2><div class="c3">
+  🎫 <b>Licencia de pesca</b> de la comunidad autónoma (${STKEY==='jd'?'Andalucía':'Aragón; en la parte baja de Mequinenza, comprueba el límite con Cataluña'}).<br>
+  🐟 El black bass está catalogado como <b>especie exótica invasora</b>: consulta la normativa vigente del tramo sobre si se puede devolver al agua.<br>
+  🚤 <b>Navegación</b>: declaración responsable ante la ${STKEY==='jd'?'Confederación del Guadalquivir':'Confederación del Ebro'} y matrícula visible.${STKEY==='jd'?' El Jándula está en el Parque Natural Sierra de Andújar: comprueba las limitaciones de motor y de zonas.':''}<br>
+  🦪 <b>Mejillón cebra</b>: ${STKEY==='jd'?'si vienes de un embalse afectado (por ejemplo, Mequinenza)':'Mequinenza está afectado'}. Antes de llevar la barca a otro embalse, <b>limpia, desinfecta y seca</b> casco, motor, vivero, achique y transductor: es obligatorio y evita extender la plaga.<br>
+  <span class="hint">Es un recordatorio: las normas cambian, consulta siempre la versión vigente.</span></div>`);
 
 // ===================================================================================================
 // arranque
