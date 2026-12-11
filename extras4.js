@@ -24,17 +24,19 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 //  +1 busca el agua más caliente · −1 busca la más fresca · 0 indiferente.
 //  extra: qué más pesa en esa fase (abrigo, orilla batida, sombra, cercanía a la orilla).
 // ---------------------------------------------------------------------------------------------------
-const FASES = {
-  'Invierno':                       {pref: 1.0, orilla:0.25, abrigo:0.2, batida:0,   sombra:0,   txt:'el pez está parado: lo poco que se mueve, lo hace en el agua que más calienta el sol a mediodía, junto a caídas hondas.'},
-  'Final del invierno':             {pref: 1.0, orilla:0.4,  abrigo:0.4, batida:0,   sombra:0,   txt:'en los días de sol el pez sube a las primeras caídas del agua más caliente: orillas que miran al sur y al abrigo del viento.'},
-  'Pre-freza':                      {pref: 1.0, orilla:0.6,  abrigo:0.7, batida:0,   sombra:0,   txt:'el agua que antes se calienta (reculas y calas abrigadas al sol) es donde se juntan las hembras antes de frezar.'},
-  'Freza':                          {pref: 0.9, orilla:0.8,  abrigo:1.0, batida:-0.4,sombra:0,   txt:'nidos en lo somero, abrigado y caliente, con fondo duro; fuera del oleaje.'},
-  'Post-freza / principio de verano':{pref:0.2, orilla:0.5,  abrigo:0.3, batida:0.4, sombra:0.2, txt:'el pez sale a la primera caída junto a las zonas de freza y empieza a seguir al pasto a las orillas con viento.'},
-  'Verano':                         {pref:-1.0, orilla:0.3,  abrigo:0,   batida:0.5, sombra:0.6, txt:'huye del agua recalentada (poco oxígeno): sombra, agua más fresca, puntas con corriente o viento, y hondo por encima de la termoclina.'},
-  'Principio de otoño':             {pref:-0.4, orilla:0.6,  abrigo:0.6, batida:0.7, sombra:0,   txt:'en cuanto lo somero se refresca, el pasto entra en reculas y colas y el black bass detrás; las orillas batidas por el viento son las mejores.'},
-  'Otoño':                          {pref: 0,   orilla:0.6,  abrigo:0.6, batida:0.7, sombra:0,   txt:'el pez persigue al pasto por colas, reculas y orillas con viento.'},
-  'Otoño tardío':                   {pref: 0.7, orilla:0.4,  abrigo:0.3, batida:0.2, sombra:0,   txt:'el agua se enfría deprisa: busca las caídas junto al agua que mejor conserva el calor (la que da el sol de la tarde, al abrigo).'},
+const JD = STKEY==='jd';
+const FASES = {   // pref · orilla · abrigo · batida (orilla que recibe el viento) · afl (afloramiento) · sombra · pend (caídas)
+  'Invierno':                        {pref: 1.0, orilla:0.2, abrigo:0.2, batida:0,    afl:0,    sombra:0,   pend:0.8,  txt:'el pez está parado en caídas hondas: lo poco que se mueve, lo hace junto al agua que más calienta el sol a mediodía.'},
+  'Final del invierno':              {pref: 1.0, orilla:0.4, abrigo:0.5, batida:-0.2, afl:0,    sombra:0,   pend:0.6,  txt:'en los días de sol el pez sube a las primeras caídas junto al agua más caliente: orillas que miran al sur, al abrigo del viento y con el sol de la tarde.'},
+  'Pre-freza':                       {pref: 1.0, orilla:0.6, abrigo:0.7, batida:-0.2, afl:0,    sombra:0,   pend:0.3,  txt:'el agua que antes se calienta (reculas y calas abrigadas al sol) es donde se juntan las hembras antes de frezar.'},
+  'Freza':                           {pref: 0.9, orilla:0.8, abrigo:1.0, batida:-0.8, afl:-0.3, sombra:0,   pend:-0.4, txt:'nidos en lo somero, abrigado y caliente, con fondo duro y poca pendiente; fuera del oleaje.'},
+  'Post-freza / principio de verano':{pref: 0.1, orilla:0.5, abrigo:0.3, batida:0.5,  afl:0,    sombra:0.2, pend:0.4,  txt:'el pez sale a la primera caída junto a las zonas de freza y empieza a seguir al pasto a las orillas con viento.'},
+  'Verano':                          {pref: JD?-0.5:-0.3, orilla:0.3, abrigo:0, batida:0.6, afl:-0.3, sombra:0.8, pend:0.5, txt:'busca sombra y agua movida y con oxígeno (puntas y orillas con viento), por encima de la termoclina; solo huye del agua de más de 27-28 °C.'},
+  'Principio de otoño':              {pref: 0,   orilla:0.6, abrigo:0.5, batida:0.8,  afl:0,    sombra:0,   pend:0.2,  txt:'el pasto entra en reculas y colas y el black bass detrás; las orillas batidas por el viento son las mejores.'},
+  'Otoño':                           {pref: 0,   orilla:0.6, abrigo:0.6, batida:0.7,  afl:0,    sombra:0,   pend:0.2,  txt:'el pez persigue al pasto por colas, reculas y orillas con viento.'},
+  'Otoño tardío':                    {pref: 0.7, orilla:0.4, abrigo:0.3, batida:0.2,  afl:0,    sombra:0,   pend:0.6,  txt:'el agua se enfría deprisa: busca las caídas junto al agua que mejor conserva el calor (la que da el sol de la tarde, al abrigo).'},
 };
+const TARDE = {'Final del invierno':1, 'Otoño tardío':1};   // en estas fases cuenta más el sol de la tarde
 
 // ---------------------------------------------------------------------------------------------------
 // Panel
@@ -59,7 +61,7 @@ tmOn.checked = S('TmOn', false); tmVer.value = S('TmVer','z');
 // ---------------------------------------------------------------------------------------------------
 // Cálculo
 // ---------------------------------------------------------------------------------------------------
-const CACHE = {}; let HOY = null, ULT = null;
+const CACHE = {}, SOLC = {}; let HOY = null, ULT = null;
 function vientoDe(hoy, m){
   if (hoy){ const j=S('wx2',null), hr=j&&j.hourly;
     if (hr && hr.time){ const now=Date.now(); let bi=-1, bd=Infinity; hr.time.forEach((t,i)=>{ const d=Math.abs(new Date(t).getTime()-now); if(d<bd){bd=d;bi=i;} });
@@ -67,7 +69,7 @@ function vientoDe(hoy, m){
       if (bi>=0 && bd<3*3600e3){ let sx=0, sy=0, v=0, n=0; for (let i=Math.max(0,bi-6); i<=bi; i++){ const d=hr.wind_direction_10m[i], s=hr.wind_speed_10m[i]; if (d==null||s==null) continue; sx+=s*Math.sin(d*Math.PI/180); sy+=s*Math.cos(d*Math.PI/180); v+=s; n++; }
         if (n){ return {dir:(Math.atan2(sx,sy)*180/Math.PI+360)%360, v:v/n, peso:1, fuente:'de las últimas horas'}; } } } }
   const c=S('clima',null), o=c&&c.M&&c.M[m];
-  if (o && o.n){ const mx=Math.max(...o.sect), s=o.sect.indexOf(mx); return {dir:s*45, v:o.v/o.n, peso:0.5*mx/o.n*2, fuente:'típico del mes'}; }
+  if (o && o.n){ const mx=Math.max(...o.sect), s=o.sect.indexOf(mx); return {dir:s*45, v:0.6*o.v/o.n, peso:mx/o.n, fuente:'típico del mes'}; }
   return null;
 }
 async function calcula(sel){
@@ -80,7 +82,9 @@ async function calcula(sel){
   else { const N=D2().NORMAL||[9,9,11,14,18,22,25,26,24,20,16,12]; t=N[m]; tend=(N[(m+1)%12]-N[(m+11)%12])/2/4.3; }
   const EST = D2().estacion ? D2().estacion(t, tend, m) : {f:'Otoño', d:[2,6]};
   const vt = vientoDe(hoy, m);
-  const key = `${h.toFixed(1)}|${diaLocal(dia)}|${n1(t)}|${vt?Math.round(vt.dir/10)+'/'+Math.round(vt.v):'-'}`;
+  const tarde = !!TARDE[EST.f];
+  const key = `${h.toFixed(1)}|${diaLocal(dia)}|${n1(t)}|${EST.f}|${vt?Math.round(vt.dir/10)+'/'+Math.round(vt.v):'-'}`;
+  if (hoy && HOY && HOY.key===key) return HOY;
   if (CACHE[key]) return CACHE[key];
   await D3().cargaDEM();
   const DEM=D3().DEM, {W,Hh,fz,alt,pm}=DEM, N=W*Hh;
@@ -88,26 +92,33 @@ async function calcula(sel){
   for (let i=0;i<N;i++){ const f=fz[i]; if (f<h){ dep[i]=h-f; idx.push(i); } sup[i] = isNaN(f) ? alt[i] : Math.max(f,h); }
   if (!idx.length) return null;
   const agua = i => i>=0 && !isNaN(dep[i]);
-  // 1. sol del día con la sombra del relieve (ponderado por la fuerza del sol)
-  const sol=new Float32Array(N); let wsum=0, horasLuz=0;
-  const d0=new Date(dia); d0.setHours(0,0,0,0);
-  for (let mm=5*60; mm<=22*60; mm+=45){
-    const tt=new Date(d0.getTime()+mm*60e3), c=D2().solAz(tt, CEN.lat, CEN.lng); if (c.alt<3) continue;
-    horasLuz+=0.75; const w=Math.sin(c.alt*Math.PI/180); wsum+=w;
-    const r=c.az*Math.PI/180, dx=Math.sin(r), dy=-Math.cos(r), tg=Math.tan(c.alt*Math.PI/180);
-    for (const i of idx){ const x=i%W, y=(i/W)|0; let os=false;
-      for (let k=1;k<400;k++){ const xx=Math.round(x+dx*k), yy=Math.round(y+dy*k); if (xx<0||yy<0||xx>=W||yy>=Hh) break;
-        const rayo=h+1+k*pm*tg; if (rayo>DEM.max) break; if (sup[yy*W+xx]>rayo){ os=true; break; } }
-      if (!os) sol[i]+=w; }
-    await pausa(); }
-  for (const i of idx) sol[i] = wsum ? sol[i]/wsum : 0.5;
-  // 2. abrigo: cuánta agua hay alrededor (ventana de ~300 m). Poca agua alrededor = recula o cala cerrada
-  const R=Math.max(2,Math.round(300/pm)), II=new Float64Array((W+1)*(Hh+1));
-  for (let y=0;y<Hh;y++){ let s=0; for (let x=0;x<W;x++){ s+= agua(y*W+x)?1:0; II[(y+1)*(W+1)+x+1]=II[y*(W+1)+x+1]+s; } }
-  const abrigo=new Float32Array(N);
-  for (const i of idx){ const x=i%W, y=(i/W)|0, x0=Math.max(0,x-R), x1=Math.min(W,x+R+1), y0=Math.max(0,y-R), y1=Math.min(Hh,y+R+1);
-    const n=II[y1*(W+1)+x1]-II[y0*(W+1)+x1]-II[y1*(W+1)+x0]+II[y0*(W+1)+x0], a=(2*R+1)**2;
-    abrigo[i]=clamp((0.8-n/a)/0.55,0,1); }
+  // 1. sol del día con la sombra del relieve (ponderado por la fuerza del sol; en algunas fases pesa más la tarde)
+  const skey=`${h.toFixed(1)}|${diaLocal(dia)}|${tarde}`;
+  let sol = SOLC[skey];
+  if (!sol){
+    sol=new Float32Array(N); let wsum=0;
+    const d0=new Date(dia); d0.setHours(0,0,0,0);
+    for (let mm=5*60; mm<=22*60; mm+=45){
+      const tt=new Date(d0.getTime()+mm*60e3), c=D2().solAz(tt, CEN.lat, CEN.lng); if (c.alt<3) continue;
+      const w=Math.sin(c.alt*Math.PI/180)*(tarde && mm>=13*60 && mm<=18*60 ? 1.5 : 1); wsum+=w;
+      const r=c.az*Math.PI/180, dx=Math.sin(r), dy=-Math.cos(r), tg=Math.tan(c.alt*Math.PI/180);
+      for (let q=0;q<idx.length;q++){ const i=idx[q], x=i%W, y=(i/W)|0; let os=false;
+        for (let k=1;k<400;k++){ const xx=Math.round(x+dx*k), yy=Math.round(y+dy*k); if (xx<0||yy<0||xx>=W||yy>=Hh) break;
+          const rayo=h+1+k*pm*tg; if (rayo>DEM.max) break; if (sup[yy*W+xx]>rayo){ os=true; break; } }
+        if (!os) sol[i]+=w;
+        if ((q&8191)===8191) await pausa(); }      // que el móvil no se quede congelado
+      await pausa(); }
+    for (const i of idx) sol[i] = wsum ? sol[i]/wsum : 0.5;
+    for (const k in SOLC) delete SOLC[k]; SOLC[skey]=sol;
+  }
+  // 2. recorrido sobre el agua en 8 direcciones: sirve para el abrigo y para el viento
+  const lim=Math.round(3000/pm);
+  const recorre=(x,y,sx,sy)=>{ let k=1; for (;k<lim;k++){ const xx=Math.round(x+sx*k), yy=Math.round(y+sy*k); if (xx<0||yy<0||xx>=W||yy>=Hh||!agua(yy*W+xx)) break; } return k*pm; };
+  // abrigo: poco recorrido medio del viento en las 8 direcciones = recula o cala cerrada (en un cañón estrecho, el cauce
+  // principal sigue teniendo mucho recorrido a lo largo, así que no cuenta como recula)
+  const abrigo=new Float32Array(N), D8=[...Array(8)].map((_,k)=>[Math.sin(k*Math.PI/4), -Math.cos(k*Math.PI/4)]);
+  for (let q=0;q<idx.length;q++){ const i=idx[q], x=i%W, y=(i/W)|0; let s_=0; for (const [sx,sy] of D8) s_+=Math.min(1500, recorre(x,y,sx,sy));
+    abrigo[i]=clamp(1-(s_/8-100)/300,0,1); if ((q&16383)===16383) await pausa(); }
   await pausa();
   // 3. distancia a la orilla (chaflán 3-4)
   const DS=new Float32Array(N); for (let i=0;i<N;i++) DS[i]=agua(i)?1e9:0;
@@ -115,47 +126,60 @@ async function calcula(sel){
     if (x>0) v=Math.min(v,DS[i-1]+3); if (y>0){ v=Math.min(v,DS[i-W]+3); if (x>0) v=Math.min(v,DS[i-W-1]+4); if (x<W-1) v=Math.min(v,DS[i-W+1]+4); } DS[i]=v; }
   for (let y=Hh-1;y>=0;y--) for (let x=W-1;x>=0;x--){ const i=y*W+x; if (!DS[i]) continue; let v=DS[i];
     if (x<W-1) v=Math.min(v,DS[i+1]+3); if (y<Hh-1){ v=Math.min(v,DS[i+W]+3); if (x<W-1) v=Math.min(v,DS[i+W+1]+4); if (x>0) v=Math.min(v,DS[i+W-1]+4); } DS[i]=v; }
+  // 4. pendiente del fondo (caídas)
+  const pend=new Float32Array(N);
+  for (const i of idx){ const x=i%W, a=x<W-1?fz[i+1]:NaN, b=x>0?fz[i-1]:NaN, c=fz[i+W], d=fz[i-W];
+    if (isNaN(a)||isNaN(b)||isNaN(c)||isNaN(d)) continue; const g=Math.hypot((a-b)/(2*pm),(c-d)/(2*pm)); pend[i]=clamp(Math.atan(g)*180/Math.PI/30,0,1); }
   await pausa();
-  // 4. viento: recorrido del viento sobre el agua (fetch) hacia atrás y hacia delante
+  // 5. viento: orilla que recibe el viento (batida) y orilla de la que sale (afloramiento de agua de fondo)
   const bat=new Float32Array(N), afl=new Float32Array(N);
   if (vt && vt.v>=8){
-    const r=vt.dir*Math.PI/180, ux=Math.sin(r), uy=-Math.cos(r), lim=Math.round(3000/pm);
-    const recorre=(x,y,sx,sy)=>{ let k=1; for (;k<lim;k++){ const xx=Math.round(x+sx*k), yy=Math.round(y+sy*k); if (xx<0||yy<0||xx>=W||yy>=Hh||!agua(yy*W+xx)) break; } return k*pm; };
+    const r=vt.dir*Math.PI/180, ux=Math.sin(r), uy=-Math.cos(r);
     const fuerza=clamp(vt.v/25,0,1)*clamp(vt.peso,0,1);
     for (const i of idx){ const x=i%W, y=(i/W)|0, atras=recorre(x,y,ux,uy), delante=recorre(x,y,-ux,-uy);
-      if (atras>700 && delante<250) bat[i]=fuerza*clamp((atras-700)/1500+0.4,0,1)*(1-delante/250);   // orilla que recibe el viento
-      if (atras<250 && delante>700) afl[i]=fuerza*(1-atras/250); }                                  // orilla de la que sale el viento
+      if (atras>700 && delante<250) bat[i]=fuerza*clamp((atras-700)/1500+0.4,0,1)*(1-delante/250);
+      if (atras<250 && delante>700) afl[i]=fuerza*(1-atras/250); }
   }
-  // 5. diferencia de temperatura con el centro del embalse (°C)
-  const verano=t>=24, frio=t<11, calienta=tend>0.15, enfria=tend<-0.15, estrat=t>=16;
-  const dT=new Float32Array(N).fill(NaN);
+  // 6. diferencia de temperatura de superficie con el centro del embalse (°C)
+  //    dTb: por profundidad, sol y abrigo · dT: además, lo que mueve el viento con el agua estratificada
+  const verano=t>=25, frio=t<11, calienta=tend>0.15, enfria=tend<-0.15;
+  const estrat = t>=16 && ((m>=4 && m<=8) || (!enfria && t>=18) || (enfria && t>=19));
+  const dT=new Float32Array(N).fill(NaN), dTb=new Float32Array(N).fill(NaN);
   for (const i of idx){ const d=dep[i], sh=Math.exp(-d/3), en=abrigo[i], sf=sol[i]; let v;
     if (frio)                 v = sh*(0.6+0.4*en)*(2.2*sf-1.2);
     else if (verano)          v = 2.5*sh*(0.3+0.7*sf)*(0.45+0.55*en);
     else if (calienta)        v = 3.5*sh*(0.3+0.7*sf)*(0.45+0.55*en);
     else if (enfria)          v = -2.5*sh*(0.5+0.5*en)*(1-0.6*sf) + 0.6*sh*sf;
     else                      v = 1.2*sh*(sf-0.4)*(0.5+0.5*en);
-    if (estrat) v += 0.9*bat[i]*(1-0.5*sh) - 1.3*afl[i];       // con el agua estratificada el viento mueve la capa caliente
-    dT[i]=v; }
-  // 6. puntuación de pesca para la fase
+    dTb[i]=v; dT[i] = estrat ? v + 0.9*bat[i]*(1-0.5*sh) - 1.3*afl[i] : v; }
+  // el pez se pone en la caída JUNTO al agua caliente o fresca: media de dTb en ~150 m alrededor
+  const Rn=Math.max(2,Math.round(150/pm)), IS=new Float64Array((W+1)*(Hh+1)), IC=new Float64Array((W+1)*(Hh+1));
+  for (let y=0;y<Hh;y++){ let s1=0, c1=0; for (let x=0;x<W;x++){ const i=y*W+x, v=dTb[i]; if (!isNaN(v)){ s1+=v; c1++; }
+    const k=(y+1)*(W+1)+x+1; IS[k]=IS[k-W-1]+s1; IC[k]=IC[k-W-1]+c1; } }
+  const dTn=new Float32Array(N);
+  for (const i of idx){ const x=i%W, y=(i/W)|0, x0=Math.max(0,x-Rn), x1=Math.min(W,x+Rn+1), y0=Math.max(0,y-Rn), y1=Math.min(Hh,y+Rn+1);
+    const a=y1*(W+1)+x1, b=y0*(W+1)+x1, c=y1*(W+1)+x0, d=y0*(W+1)+x0, n=IC[a]-IC[b]-IC[c]+IC[d];
+    dTn[i] = n ? (IS[a]-IS[b]-IS[c]+IS[d])/n : dTb[i]; }
+  // 7. puntuación de pesca para la fase (la preferencia térmica usa dTb; el viento va con sus propios pesos)
   const F = FASES[EST.f] || FASES['Otoño'], [d1,d2]=EST.d;
+  const pref = F.pref<0 ? F.pref*clamp((t-24)/3,0.3,1) : F.pref;   // en verano solo huye de verdad del agua de más de 27 °C
   const sc=new Float32Array(N).fill(NaN);
   for (const i of idx){ const d=dep[i]; if (d<0.6) continue;
-    const fuera = d<d1 ? d1-d : d>d2 ? d-d2 : 0, dm=Math.exp(-fuera/2);
+    const fuera = d<d1 ? d1-d : d>d2 ? d-d2 : 0, rel=(d-d1)/Math.max(0.1,d2-d1);
+    const dm = fuera ? Math.exp(-fuera/2)*0.85 : 1-0.3*Math.abs(rel-0.5)*2;   // mejor en mitad de la franja
     const ds=DS[i]/3*pm, cerca=Math.exp(-ds/120);
-    let s = 1.6*dm + 1.2*F.pref*clamp(dT[i]/1.5,-1.5,1.5) + F.orilla*cerca + F.abrigo*abrigo[i]*cerca + F.batida*bat[i] + F.sombra*(1-sol[i])*cerca;
-    sc[i]=s; }
-  // umbral: el 12 % mejor del agua pescable
+    sc[i] = 1.6*dm + pref*clamp(dTn[i]/1.2,-1.2,1.2) + F.orilla*cerca + F.abrigo*abrigo[i]*cerca
+          + F.batida*bat[i] + F.afl*afl[i] + F.sombra*(1-sol[i])*cerca + F.pend*pend[i]
+          + (pref>0 ? 0.5*pref*(sol[i]-0.5) : 0); }   // con el agua fría, mejor la orilla a la que le da el sol
   const vals=[]; for (const i of idx) if (!isNaN(sc[i])) vals.push(sc[i]); vals.sort((a,b)=>b-a);
   const umbral = vals.length ? vals[Math.floor(vals.length*0.12)] : Infinity, top = vals.length ? vals[0] : 0;
-  // zonas: máximos separados al menos 800 m
   const orden=idx.filter(i=>sc[i]>=umbral).sort((a,b)=>sc[b]-sc[a]), zonas=[];
   for (const i of orden){ if (zonas.length>=6) break; const x=i%W, y=(i/W)|0, ll=t2ll(DEM.x0+(x+0.5)/DEM.T, DEM.y0+(y+0.5)/DEM.T, 13);
     if (zonas.some(z=>distM(z.ll,ll)<800)) continue;
-    zonas.push({i, ll, d:dep[i], dT:dT[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], ds:DS[i]/3*pm, s:sc[i]}); }
+    zonas.push({i, ll, d:dep[i], dT:dT[i], dTn:dTn[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], pend:pend[i], ds:DS[i]/3*pm, s:sc[i]}); }
   let mn=0, mx=0; for (const i of idx){ if (dT[i]<mn) mn=dT[i]; if (dT[i]>mx) mx=dT[i]; }
-  const R_ = {key, hoy, m, dia, h, t, tend, EST, F, vt, horasLuz, idx, dep, dT, sc, sol, abrigo, bat, afl, umbral, top, zonas, mn, mx, sinNivel:H===null};
-  for (const k in CACHE) delete CACHE[k];    // una sola en memoria (y la de hoy en HOY)
+  const R_ = {key, hoy, m, dia, h, t, tend, EST, F, pref, vt, estrat, idx, dep, dT, dTb, dTn, sc, sol, abrigo, bat, afl, pend, umbral, top, zonas, mn, mx, sinNivel:H===null, ts:Date.now()};
+  for (const k in CACHE) delete CACHE[k];
   CACHE[key]=R_; return R_;
 }
 
@@ -164,24 +188,27 @@ async function calcula(sel){
 // ---------------------------------------------------------------------------------------------------
 const PAL=[[49,54,149],[116,173,209],[255,255,191],[244,109,67],[165,0,38]];
 function color(v){ const t=clamp((v+2.5)/5,0,1)*4, i=Math.min(3,Math.floor(t)), f=t-i, a=PAL[i], b=PAL[i+1]; return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f]; }
-let ov=null; const zLayer=L.layerGroup();
-function quita(){ if (ov){ map.removeLayer(ov); ov=null; } map.removeLayer(zLayer); $('tmLeg').innerHTML=''; }
+let ov=null, ovURL=null; const zLayer=L.layerGroup();
+function quita(){ if (ov){ map.removeLayer(ov); ov=null; } if (ovURL){ URL.revokeObjectURL(ovURL); ovURL=null; } map.removeLayer(zLayer); $('tmLeg').innerHTML=''; }
 function zonaTxt(R,z){
   const out=[`${n1(z.d)} m de fondo`];
   if (Math.abs(z.dT)>=0.4) out.push(`agua ${sg(z.dT)} °C ${z.dT>0?'más caliente':'más fresca'} que el centro`);
+  else if (Math.abs(z.dTn)>=0.4) out.push(`junto a agua ${sg(z.dTn)} °C ${z.dTn>0?'más caliente':'más fresca'}`);
   if (z.sol>0.85) out.push('sol todo el día'); else if (z.sol<0.45) out.push('mucha sombra de la montaña');
   if (z.abrigo>0.5) out.push('recula o cala abrigada');
+  if (z.pend>0.6) out.push('caída fuerte');
   if (z.bat>0.2) out.push(`orilla batida por el viento del ${dir8(R.vt.dir)}`);
   if (z.afl>0.2) out.push('agua fría que aflora con el viento');
   return out.join(' · ');
 }
+let pintadas=0;
 function pinta(R){
   quita(); if (!R) return;
   const DEM=D3().DEM, {W,Hh}=DEM;
   const cv=document.createElement('canvas'); cv.width=W; cv.height=Hh; const ctx=cv.getContext('2d'), im=ctx.createImageData(W,Hh), p=im.data;
   if (tmVer.value==='t'){
     for (const i of R.idx){ const v=R.dT[i], [r,g,b]=color(v), k=i*4; p[k]=r; p[k+1]=g; p[k+2]=b; p[k+3]=Math.round(150+90*clamp(Math.abs(v)/1.2,0,1)); }
-    $('tmLeg').innerHTML = `<div class="leg4"><span>más fría</span><i style="background:linear-gradient(90deg,#313695,#74add1,#ffffbf,#f46d43,#a50026)"></i><span>más caliente</span></div><div class="hint">De −2,5 a +2,5 °C respecto al centro del embalse (≈ ${n1(R.t)} °C).</div>`;
+    $('tmLeg').innerHTML = `<div class="leg4"><span>más fría</span><i style="background:linear-gradient(90deg,#313695,#74add1,#ffffbf,#f46d43,#a50026)"></i><span>más caliente</span></div><div class="hint">De −2,5 a +2,5 °C en superficie respecto al centro del embalse (≈ ${n1(R.t)} °C).</div>`;
   } else {
     const rango=Math.max(0.01,R.top-R.umbral);
     const pon=(i,f,al)=>{ const k=i*4; if (p[k+3]>=al) return; p[k]=0; p[k+1]=Math.round(200+55*f); p[k+2]=Math.round(120-80*f); p[k+3]=al; };
@@ -191,12 +218,13 @@ function pinta(R){
     $('tmLeg').innerHTML = `<div class="leg4"><i style="background:linear-gradient(90deg,rgba(0,200,120,.5),#00ff28)"></i><span>mejor</span></div>`;
     zLayer.clearLayers();
     R.zonas.forEach((z,n)=>L.marker(z.ll,{icon:L.divIcon({className:'',html:`<div style="background:#1b5e20;color:#fff;border:2px solid #b9f6ca;border-radius:13px;width:28px;height:26px;line-height:22px;text-align:center;font:bold 13px system-ui;box-shadow:0 0 6px #000">🎯${n+1}</div>`,iconSize:[30,26],iconAnchor:[15,13]}),zIndexOffset:800})
-      .bindPopup(`<b>🎯 Zona ${n+1} · ${esc(R.EST.f)}</b><br>${zonaTxt(R,z)}${z.donde?`<br>${z.donde}`:''}<br>Agua ≈ ${n1(R.t+z.dT)} °C<br>${fmt(z.ll[0],z.ll[1])}<br><button onclick="btPlanAdd&&btPlanAdd(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},'Zona ${n+1}');this.textContent='✔ En el recorrido'">➕ Al recorrido</button>`).addTo(zLayer));
+      .bindPopup(()=>`<b>🎯 Zona ${n+1} · ${esc(R.EST.f)}</b><br>${zonaTxt(R,z)}${z.donde?`<br>${esc(z.donde)}`:''}<br>Agua en superficie ≈ ${n1(R.t+z.dT)} °C${z.d<2.5?'<br>⚠️ Profundidad del mapa del fondo: en colas y desembocaduras puede haber menos por el sedimento. Ojo a la hélice.':''}<br>${fmt(z.ll[0],z.ll[1])}<br><button onclick="btPlanAdd&&btPlanAdd(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},'Zona ${n+1}');this.textContent='✔ En el recorrido'">➕ Al recorrido</button>`).addTo(zLayer));
     zLayer.addTo(map);
   }
   ctx.putImageData(im,0,0);
-  const nw=t2ll(DEM.x0,DEM.y0,13), se=t2ll(DEM.x0+DEM.nx,DEM.y0+DEM.ny,13);
-  ov=L.imageOverlay(cv.toDataURL(), [[se[0],nw[1]],[nw[0],se[1]]], {pane:'bt3', opacity:1}).addTo(map);
+  const nw=t2ll(DEM.x0,DEM.y0,13), se=t2ll(DEM.x0+DEM.nx,DEM.y0+DEM.ny,13), bb=[[se[0],nw[1]],[nw[0],se[1]]], vez=++pintadas;
+  cv.toBlob(b=>{ if (vez!==pintadas || !b) return; if (ov){ map.removeLayer(ov); } if (ovURL) URL.revokeObjectURL(ovURL);
+    ovURL=URL.createObjectURL(b); ov=L.imageOverlay(ovURL, bb, {pane:'bt3', opacity:1}).addTo(map); });
 }
 function textos(R){
   if (!R){ $('tmInfo').textContent='No hay agua con este nivel.'; $('tmList').innerHTML=''; return; }
@@ -204,41 +232,45 @@ function textos(R){
   const calor = R.mx>0.4 ? `lo más caliente llega a ${sg(R.mx)} °C` : '';
   const frio = R.mn<-0.4 ? `lo más frío a ${sg(R.mn)} °C` : '';
   $('tmInfo').innerHTML = `<b>${cuando}: ${esc(R.EST.f)}</b> · agua del centro ≈ ${n1(R.t)} °C${R.tend>0.3?' (subiendo)':R.tend<-0.3?' (bajando)':''}${calor||frio?` · ${[calor,frio].filter(Boolean).join(', ')}`:''}.<br>`
-    + `🐟 ${R.F.pref>0.3?'Busca el agua <b>más caliente</b>':R.F.pref<-0.3?'Busca el agua <b>más fresca</b>':'La temperatura importa menos que el pasto'}: ${R.F.txt}<br>`
-    + `Profundidad que se busca: <b>${R.EST.d[0]}-${R.EST.d[1]} m</b>. ${R.vt?`Viento ${R.vt.fuente}: del ${dir8(R.vt.dir)}, ≈ ${n0(R.vt.v)} km/h.`:'Sin datos de viento.'}`
+    + `🐟 ${R.pref>0.3?'Busca el agua <b>más caliente</b>':R.pref<-0.3?'Busca el agua <b>más fresca</b>':'La temperatura importa menos que la sombra, el viento y el pasto'}: ${R.F.txt}<br>`
+    + `Profundidad que se busca: <b>${R.EST.d[0]}-${R.EST.d[1]} m</b>. ${R.vt?`Viento ${R.vt.fuente}: del ${dir8(R.vt.dir)}, ≈ ${n0(R.vt.v)} km/h${R.estrat?' (con el agua estratificada, empuja el agua caliente hacia la orilla que lo recibe)':''}.`:'Sin datos de viento.'}`
     + (R.sinNivel ? '<br>⚠️ <b>Pon el % del embalse</b> en 💧 Nivel: ahora se calcula con el embalse lleno.' : '');
   $('tmList').innerHTML = R.zonas.map((z,n)=>`<div class="site" data-z="${n}"><span class="r">${n+1}</span><div>🎯 ${zonaTxt(R,z)}<br><span class="hint" id="tmZ${n}"></span></div></div>`).join('') || '<div class="hint">No hay zonas que encajen con esta época y este nivel.</div>';
   // dónde cae cada zona: tramo del embalse, km desde la presa y si está dentro de una recula
   (async()=>{ for (let n=0;n<R.zonas.length;n++){ const z=R.zonas[n]; try{
       if (!z.donde){ const c=D3().contextoAgua ? await D3().contextoAgua(z.ll[0],z.ll[1]) : null;
         z.donde = c && !c.fuera ? `${c.tramo}, a ${n1(c.km)} km de la presa por el agua${c.recula?` · ${n0(c.recula.dentro)} m dentro de una recula`:''}` : ''; }
-      const el=$('tmZ'+n); if (el && ULT===R) el.textContent=z.donde; }catch(e){} } })();
+      const el=$('tmZ'+n); if (el && ULT===R) el.textContent=z.donde; }catch(e){} } })();   // las ventanas del mapa lo leen al abrirse
 }
 $('tmList').onclick = e=>{ const d=e.target.closest('[data-z]'); if (!d||!ULT) return; const z=ULT.zonas[+d.dataset.z]; if (!z) return;
-  if (!tmOn.checked){ tmOn.checked=true; SS('TmOn',true); } tmVer.value='z'; pinta(ULT); closeSheet(); map.setView(z.ll,15); };
+  if (!tmOn.checked){ tmOn.checked=true; SS('TmOn',true); } tmVer.value='z'; SS('TmVer','z'); pinta(ULT); closeSheet(); map.setView(z.ll,15); };
 let corriendo=null;
+const nivelUsado = () => H!==null ? H : CV.L;
 async function actualiza(){
-  const sel=tmMes.value;
   if (corriendo) return corriendo;
+  const sel=tmMes.value;
   corriendo=(async()=>{
     try{
-      if (!$('tmInfo').innerHTML || ULT===null) $('tmInfo').textContent='Calculando el sol, el abrigo y el viento de cada rincón…';
-      const R=await calcula(sel); ULT=R; if (sel==='hoy' && R){ HOY=R; if (D2().pintaSitios) D2().pintaSitios(); }
-      textos(R); SS('TmOn',tmOn.checked); SS('TmVer',tmVer.value);
-      if (tmOn.checked) pinta(R); else quita();
-    }catch(e){ $('tmInfo').textContent='No hay datos de relieve o fondo para calcularlo.'; }
+      $('tmInfo').textContent = sel==='hoy' ? 'Calculando el sol, el abrigo y el viento de cada rincón…' : `Calculando mediados de ${MESES[+sel]}…`;
+      const R=await calcula(sel); ULT=R;
+      if (sel==='hoy') HOY=R;
+      else if (!HOY || Math.abs(HOY.h-nivelUsado())>0.05 || Date.now()-HOY.ts>3*3600e3 || HOY.sinNivel!==(H===null)) HOY=await calcula('hoy');   // «Dónde pescar hoy» siempre con lo de hoy
+      if (D2().pintaSitios) D2().pintaSitios();
+      if (tmMes.value===sel){ textos(R); if (tmOn.checked) pinta(R); else quita(); }
+    }catch(e){ $('tmInfo').textContent = /relieve|fondo/.test(e&&e.message||'') ? 'No hay datos de relieve o fondo para calcularlo.' : 'No se ha podido calcular ahora: '+((e&&e.message)||'error')+'. Vuelve a intentarlo.'; }
     corriendo=null;
-    if (tmMes.value!==sel) actualiza();   // el usuario cambió de época mientras calculaba
+    // repetir si mientras calculaba cambió la época o el nivel
+    if (tmMes.value!==sel || (ULT && Math.abs(ULT.h-nivelUsado())>0.05)) actualiza();
   })();
   return corriendo;
 }
 tmOn.onchange=()=>{ SS('TmOn',tmOn.checked); if (tmOn.checked && ULT) pinta(ULT); else if (!tmOn.checked) quita(); if (!ULT) actualiza(); };
 tmVer.onchange=()=>{ SS('TmVer',tmVer.value); if (tmOn.checked && ULT) pinta(ULT); };
 tmMes.onchange=actualiza;
-// hoy: al abrir, cuando cambia el nivel, y cada 3 horas (el sol y el viento cambian)
+// al abrir, cuando cambia el nivel, y cada 3 horas (el sol y el viento de hoy cambian)
 setTimeout(actualiza, 5000);
 let hUlt=H; setInterval(()=>{ if ((H===null)!==(hUlt===null) || (H!==null && Math.abs(H-hUlt)>0.3)){ hUlt=H; actualiza(); } }, 4000);
-setInterval(()=>{ if (tmMes.value==='hoy') actualiza(); }, 3*3600e3);
+setInterval(()=>{ HOY=HOY&&{...HOY, ts:0}; actualiza(); }, 3*3600e3);
 
 // ---------------------------------------------------------------------------------------------------
 // Para «Dónde pescar hoy» y para el punto tocado
@@ -251,15 +283,16 @@ function enPunto(R, la, lo){
   return null;
 }
 window.btTermo = {
-  at(ll){ const q=enPunto(HOY, ll[0], ll[1]); if (!q) return null; const pref=HOY.F.pref;
-    const p = 1.2*pref*clamp(q.dT/1.5,-1.5,1.5) + (q.zona?0.8:0);
-    const txt = (Math.abs(q.dT)>=0.7 && pref*q.dT>0) ? `agua ${sg(q.dT)} °C` : (q.zona?'zona buena para la época':'');
+  at(ll){ const q=enPunto(HOY, ll[0], ll[1]); if (!q) return null;
+    const pref=HOY.pref, dTb=HOY.dTn[q.i];
+    const p = pref*clamp(dTb/1.2,-1.2,1.2) + (q.zona?0.8:0);
+    const txt = (Math.abs(dTb)>=0.7 && pref*dTb>0) ? `agua ${sg(q.dT)} °C` : (q.zona?'zona buena para la época':'');
     return {p, txt, dT:q.dT}; },
   get HOY(){ return HOY; }, get ULT(){ return ULT; }, calcula, actualiza, FASES
 };
 if (typeof showSel==='function'){ const _ss=showSel; showSel=function(ll){ _ss(ll); const inf=$('selInfo'); if (!inf || !HOY) return;
   const q=enPunto(HOY, ll[0], ll[1]); if (!q) return;
   const d=document.createElement('div'); d.id='ctx4'; d.className='hint';
-  d.innerHTML = `🌡 Agua aquí ≈ <b>${n1(q.t)} °C</b> (${Math.abs(q.dT)<0.3?'como el centro del embalse':sg(q.dT)+' °C respecto al centro'})${q.zona?` · 🎯 <b>zona buena hoy</b> (${esc(HOY.EST.f)})`:''}`;
+  d.innerHTML = `🌡 Agua en superficie aquí ≈ <b>${n1(q.t)} °C</b> (${Math.abs(q.dT)<0.3?'como el centro del embalse':sg(q.dT)+' °C respecto al centro'})${q.zona?` · 🎯 <b>zona buena hoy</b> (${esc(HOY.EST.f)})`:''}`;
   inf.appendChild(d); }; }
 })();

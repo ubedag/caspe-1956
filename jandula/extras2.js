@@ -84,17 +84,17 @@ function estacion(t, tend, mesQ){
   const otono = mes>=7 && mes<=11, invierno = mes<=1;          // de agosto a diciembre el agua va de bajada
   if (otono || mes===0) tend=Math.min(tend,-0.5);
   const sur = jd ? 'las orillas y reculas que miran al sur, al abrigo del viento' : 'las orillas y reculas que miran al sur (la orilla norte de cada recula), al abrigo del cierzo';
-  const termo = jd ? '6-10 m' : '8-12 m (cambia con los desembalses)';
+  const termo = jd ? '6-10 m' : '6-9 m (cambia con los desembalses)';
   const frezaVentana = jd ? 'En el Jándula suele ser de marzo a abril.' : 'En Caspe suele ser de abril a mayo.';
-  if (t<10)  return {f:'Invierno', d:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca muy lento (jig de fútbol, drop shot, blade bait, jerkbait suspending con paradas largas) en las horas centrales, cuando más calienta el sol, y en el agua al sol.'};
+  if (t<10)  return {f:'Invierno', d:jd?[8,15]:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca muy lento (jig de fútbol, drop shot, blade bait, jerkbait suspending con paradas largas) en las horas centrales, cuando más calienta el sol, y en el agua al sol.'};
   if (t<15 && otono) return {f:'Otoño tardío', d:[4,9], tipos:['veril','punta','casa','cola'], txt:'El agua se enfría: el pez baja a 4-9 m en veriles y puntas, siguiendo al pasto. Jerkbait suspending, lipless, cuchara de jigging o blade bait, jig de fútbol y drop shot.'};
   if (t<15 && (invierno || tend<0)) return {f:'Final del invierno', d:[5,10], tipos:['veril','punta','casa','loma'], txt:`Pez todavía hondo, pero en los días de sol empieza a moverse hacia las primeras caídas junto a las zonas de freza, sobre todo en ${sur}. Jerkbait suspending muy lento, jig y drop shot.`};
   if (t<15) return {f:'Pre-freza', d:[3,7], tipos:['punta','cola','casa','veril'], txt:`El black bass sube hacia ${sur}: es el agua que antes se calienta. Paradas de 3-6 m junto a piedra, grava o estructura. Jerkbait, crankbait, lipless y jig.`};
   if (t<20 && otono) return {f:'Otoño', d:[2,6], tipos:['cola','punta','casa','vegetacion'], txt:'Persigue al pez pasto hacia las colas y orillas con viento. Señuelos rápidos: spinnerbait, crankbait, lipless, swimbait y superficie al amanecer.'};
-  if (t<20) return {f:'Freza', d:[1,3.5], tipos:['cola','casa','vegetacion','punta'], txt:`Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. ${frezaVentana} Pesca de vista y señuelos lentos (texas, tubo, wacky); los machos cuidan el nido: si sacas uno, devuélvelo en el acto si la normativa del tramo lo permite.`};
+  if (t<20) return {f:'Freza', d:jd?[1.5,4]:[0.6,2.5], tipos:['cola','casa','vegetacion','punta'], txt:`Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. ${frezaVentana} Pesca de vista y señuelos lentos (texas, tubo, wacky); los machos cuidan el nido: si sacas uno, devuélvelo en el acto si la normativa del tramo lo permite.`};
   if (t<25 && otono) return {f:'Principio de otoño', d:[2,6], tipos:['punta','cola','vegetacion','casa'], txt:'El agua empieza a enfriarse y el pez sale a comer pez pasto a puntas, colas y orillas batidas por el viento. Superficie (stickbait, popper), spinnerbait, crankbait y swimbait.'};
   if (t<25)  return {f:'Post-freza / principio de verano', d:[3,7], tipos:['punta','casa','veril','vegetacion'], txt:'Pez en la primera caída fuera de las zonas de freza: puntas, casas y muros a 3-7 m. Superficie al amanecer y al anochecer; rana en el matorral inundado.'};
-  return {f:'Verano', d:[5,10], tipos:['veril','casa','loma','punta'], txt:`Agua caliente: el pez busca la sombra y los veriles por encima de la termoclina (≈ ${termo}; mírala en la sonda: debajo apenas hay oxígeno ni pez). Superficie y rana al alba y al anochecer, de día profundo y en sombra; en julio y agosto la noche también da peces.`};
+  return {f:'Verano', d:jd?[6,12]:[3,8], tipos:['veril','casa','loma','punta'], txt:`Agua caliente: el pez busca la sombra y los veriles por encima de la termoclina (≈ ${termo}; mírala en la sonda: debajo apenas hay oxígeno ni pez). Superficie y rana al alba y al anochecer, de día profundo y en sombra; en julio y agosto la noche también da peces.`};
 }
 seccion('tiempo', `<h2>🌡 Agua y estación del black bass</h2><div id="agua2" class="card2">Calculando…</div>
   <div class="row"><span>📟 Agua medida con la sonda</span><input id="aguaMed" type="number" step="0.1" min="0" max="35" inputmode="decimal" style="width:5em" placeholder="°C"><button id="aguaMedOk">Guardar</button></div>
@@ -110,7 +110,7 @@ $('aguaMedOk').onclick = async ()=>{
 };
 async function pintaAgua(abrir){
   const j=await wxData(); TA=tempAgua(j); EST=estacion(TA.t, TA.tend);
-  const termo = TA.t>=21 ? ' · termoclina hacia 6-9 m' : '';
+  const termo = TA.t>=21 ? (STKEY==='jd' ? ' · termoclina hacia 6-10 m' : ' · termoclina hacia 6-9 m') : '';
   const esMedida = TA.medida && TA.medida.dias<1;
   $('agua2').innerHTML = `<b>💧 Agua ${esMedida?'':'≈ '}${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${EST.d[0]}-${EST.d[1]} m. ${TA.medida ? 'Según la '+TA.fuente+'.' : 'Estimación a partir de la '+TA.fuente+'; no es una medida. Apunta la de la sonda para afinarla.'}</span>`;
   const k='agua-'+new Date().toDateString();
