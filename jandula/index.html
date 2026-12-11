@@ -300,7 +300,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-10 g</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 a</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -1221,7 +1221,7 @@ document.getElementById('catchHere').onclick = ()=>{
 document.getElementById('catchMap').onclick = ()=>{ draw='catch'; hint.textContent='Toca el mapa donde has pescado.'; document.getElementById('catchInfo').textContent='Toca el mapa donde has pescado.'; collapseOnMobile(); };
 map.on('click', e=>{ if (draw==='catch'){ draw=null; renderCatches(); openCatch([e.latlng.lat,e.latlng.lng]); } });
 document.getElementById('catchCsv').onclick = ()=>{
-  const rows = [['fecha','especie','n','kg','cm','profundidad_m','senuelo','nota','condiciones','latitud','longitud']].concat(catches.map(c=>[new Date(c.t).toLocaleString(),c.sp,c.n,c.kg??'',c.cm??'',c.dep??'',c.lure,c.note,c.wx||'',c.lat.toFixed(7),c.lon.toFixed(7)]));
+  const rows = [['fecha','especie','n','kg','cm','profundidad_m','senuelo','color','tecnica','estructura','agua_C','epoca','nivel','tramo','sol','nota','condiciones','latitud','longitud']].concat(catches.map(c=>{ const x=c.ctx||{}; return [new Date(c.t).toLocaleString(),c.sp,c.n,c.kg??'',c.cm??'',c.dep??c.depAuto??'',c.lure,c.color||'',c.tec||'',c.est||'',x.agua??'',x.fase||'',x.nivel||'',x.tramo||'',x.sol||'',c.note,c.wx||'',c.lat.toFixed(7),c.lon.toFixed(7)]; }));
   const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download = 'capturas_jandula.csv'; document.body.appendChild(a); a.click(); a.remove();
 };
@@ -1418,5 +1418,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 <script src="nativo.js"></script>
 <script src="extras.js"></script>
 <script src="extras2.js"></script>
+<script src="extras3.js"></script>
 </body>
 </html>
