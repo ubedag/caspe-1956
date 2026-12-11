@@ -79,8 +79,8 @@ function tempAgua(j){
   est = Math.max(5, Math.min(31, est));
   return {t:est, tend, fuente, modelo, medida};
 }
-function estacion(t, tend){
-  const mes=new Date().getMonth(), jd=STKEY==='jd';
+function estacion(t, tend, mesQ){
+  const mes=mesQ!=null ? mesQ : new Date().getMonth(), jd=STKEY==='jd';
   const otono = mes>=7 && mes<=11, invierno = mes<=1;          // de agosto a diciembre el agua va de bajada
   if (otono || mes===0) tend=Math.min(tend,-0.5);
   const sur = jd ? 'las orillas y reculas que miran al sur, al abrigo del viento' : 'las orillas y reculas que miran al sur (la orilla norte de cada recula), al abrigo del cierzo';
@@ -171,7 +171,8 @@ function pintaSitios(){
     if (pu && pu.tipos[s.tipo]) { p+=Math.min(2.5, pu.tipos[s.tipo]/Math.max(1,pu.n)*6); why.push('te ha dado peces'); }
     if (w && w.v>=8 && (s.tipo==='punta'||s.tipo==='cola'||s.tipo==='veril')){ p+=0.6; }
     if (s.tipo==='otro') p-=1.5;
-    if (s.tipo==='vegetacion') p+=0.8;                                     // el matorral inundado casi siempre tiene pez
+    if (s.tipo==='vegetacion') p+=0.8;
+    const tq = window.btTermo && btTermo.at(s.ll); if (tq){ p+=tq.p; if (tq.txt) why.push(tq.txt); }   // agua más caliente o más fresca según la fase (extras4)                                     // el matorral inundado casi siempre tiene pez
     const rt = window.btDebug3 && btDebug3.ritmo && btDebug3.ritmo(), cmd = rt && (rt.d1||rt.d7) ? (rt.d1||rt.d7).cmd : 0;
     if (cmd<-8 && (s.tipo==='cola' || (prof!=null && prof<2.5))){ p-=2; why.push('el nivel baja: mejor más hondo'); }
     if (cmd>8 && (s.tipo==='cola' || s.tipo==='vegetacion')){ p+=1.5; why.push('el nivel sube: entra a lo recién mojado'); }
@@ -393,5 +394,5 @@ setTimeout(()=>nivelAuto(false), 3000);
 
 // arranque
 pintaAgua(true); setTimeout(pintaViento, 3500);
-window.btDebug2 = {ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
+window.btDebug2 = {NORMAL, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
 })();

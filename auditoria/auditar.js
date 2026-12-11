@@ -66,6 +66,21 @@ async function app(browser, emb, ruta, movil) {
   await p.evaluate(() => { document.getElementById('smHora').value = 48; const o = document.getElementById('smOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
   ok(E, 'sombra de las montañas', await esp(() => /% del agua en sombra|bajo el horizonte/.test(document.getElementById('smInfo').innerText)), await T('#smInfo'));
   await p.evaluate(() => { const o = document.getElementById('smOn'); o.checked = false; o.dispatchEvent(new Event('change')); });
+  // extras4: agua caliente y fría, zonas recomendadas según la época
+  ok(E, 'mapa térmico de hoy calculado', await esp(() => window.btTermo && btTermo.HOY && btTermo.HOY.zonas.length > 0), await T('#tmInfo'));
+  const termo = await p.evaluate(async () => { const o = {}; for (const m of ['0', '3', '6', '9']) { const R = await btTermo.calcula(m);
+    const z = R.zonas[0]; o[m] = {f: R.EST.f, mn: R.mn, mx: R.mx, n: R.zonas.length, d: z && z.d, dT: z && z.dT, rango: R.EST.d, pref: R.F.pref}; } return o; });
+  const fasesOk = Object.values(termo).every(r => r.n > 0 && r.mx <= 5 && r.mn >= -5 && isFinite(r.d));
+  ok(E, 'zonas para enero, abril, julio y octubre', fasesOk, JSON.stringify(Object.fromEntries(Object.entries(termo).map(([m, r]) => [m, `${r.f} ${r.d && r.d.toFixed(1)}m ${r.dT && r.dT.toFixed(1)}°C`]))));
+  ok(E, 'en primavera lo somero está más caliente', termo['3'].mx > 1, `máx ${termo['3'].mx.toFixed(1)} °C`);
+  ok(E, 'en verano las zonas no están en el agua recalentada', termo['6'].dT < 1 && termo['6'].d >= termo['6'].rango[0] - 1, `${termo['6'].d.toFixed(1)} m, ${termo['6'].dT.toFixed(1)} °C`);
+  ok(E, 'la zona 1 cae en la profundidad de la época', Object.values(termo).every(r => r.d >= r.rango[0] - 1.5 && r.d <= r.rango[1] + 2.5));
+  await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = '3'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
+  ok(E, 'capa de zonas en el mapa', await esp(() => /mediados de abril/.test(document.getElementById('tmInfo').innerText) && document.querySelectorAll('#tmList .site').length > 0), await T('#tmInfo'));
+  await p.evaluate(() => { const s = document.getElementById('tmVer'); s.value = 't'; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(500);
+  ok(E, 'capa de agua caliente/fría con leyenda', /más caliente/.test(await T('#tmLeg')), await T('#tmLeg'));
+  if (movil) await p.screenshot({path: `${CAP}/${emb}_movil_termico.png`});
+  await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = 'hoy'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = false; o.dispatchEvent(new Event('change')); });
   const ll = DATOS.puntos[emb];
   await p.evaluate(ll => { map.setView(ll, 15); showSel(ll); }, ll);
   await esp(() => { const e = document.getElementById('ctx3'); return e && !/Calculando/.test(e.innerText); });
