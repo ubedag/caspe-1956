@@ -300,7 +300,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 b</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 c</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -567,7 +567,7 @@ function drawLevel(){
   let key=null, note='';
   if (H >= CV.L) key='lleno';
   else { const ks=Object.keys(ISO).map(Number).sort((a,b)=>a-b); const ok=ks.filter(x=>x<=H+0.01); key = ok.length ? ok[ok.length-1].toFixed(1) : null;
-    if (!key){ key = ks[0].toFixed(1); note = `Por debajo de ${CV.W} m el fondo es <b>estimado</b> (ajustado a la capacidad oficial): orilla y profundidades aproximadas.`; } }
+    if (!key){ key = ks[0].toFixed(1); note = `Por debajo de ${CV.W} m el fondo está <b>reconstruido</b> con las orillas reales de las ortofotos de 2007 a 2022 y la capacidad oficial: orilla fiable a ±1 m, profundidades aproximadas.`; } }
   if (showLevel.checked && !note){
     const lines = key==='lleno' ? (META.contorno||[]) : ISO[key];
     (lines||[]).forEach(c=>L.polygon(c,{color:'#1e90ff',weight:2.5,fill:false,dashArray:note?'8 6':null,interactive:false}).addTo(lvlLayer));

@@ -1,12 +1,25 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='jandula-tiles';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='jandula-core-v16';
+const CORE='jandula-core-v17';
+const FONDO_REV='2026-12-11';         // cambia cuando se rehace el fondo: renueva esas teselas aunque estén guardadas
 const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','extras.js','extras2.js','extras3.js','vista3d.html','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(
   caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('jandula-')&&k!==TILES&&k!==CORE).map(k=>caches.delete(k))))
+  .then(renuevaFondo).catch(()=>{})
   .then(()=>self.clients.claim())));
+// El fondo se rehízo (orillas reales de varias ortofotos): sustituye las teselas viejas guardadas en el móvil
+async function renuevaFondo(){
+  const c=await caches.open(TILES), marca=new Request('fondo-rev'), m=await c.match(marca);
+  if(m && (await m.text())===FONDO_REV) return;
+  const viejas=(await c.keys()).filter(r=>r.url.includes('/tiles/fondo/'));
+  if(viejas.length){
+    let lista=[]; try{ lista=(await (await fetch('tiles.json',{cache:'no-cache'})).json()).filter(p=>p.startsWith('tiles/fondo/')); }catch(e){ return; }
+    for(let i=0;i<lista.length;i+=12) await Promise.all(lista.slice(i,i+12).map(p=>fetch(p,{cache:'reload'}).then(r=>{ if(r.ok) return c.put(p,r); }).catch(()=>{})));
+  }
+  await c.put(marca,new Response(FONDO_REV));
+}
 self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
   const url=new URL(req.url);
