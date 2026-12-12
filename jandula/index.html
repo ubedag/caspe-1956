@@ -150,11 +150,11 @@ input[type=range]{width:100%}
     <h1>Embalse del Jándula</h1>
     <span><a href="../inicio.html#elegir" class="badge" style="text-decoration:none;color:var(--text)">⇄ Embalses</a> <span id="net" class="badge">sin conexión</span> <button id="toggleSide">☰</button></span>
   </div>
-  <p class="sub">Sierra de Andújar (Jaén). Ortofoto de 2005 con el embalse en sequía (fondo y cauce antiguo al descubierto) superpuesta con la ortofoto actual. Funciona <b>sin internet</b>.</p>
+  <p class="sub">Sierra de Andújar (Jaén). Ortofoto en color de 2007, con el embalse en plena sequía (fondo y cauce antiguo al descubierto, agua a unos 322 m) superpuesta con la ortofoto actual. Funciona <b>sin internet</b>.</p>
 
   <div id="menuGrid"></div></div>
   <div class="sec" data-g="capas"><h2>1. Capas</h2>
-  <div class="row" style="justify-content:space-between"><b>Embalse bajo (2005, sequía)</b><span id="opHistV"></span></div>
+  <div class="row" style="justify-content:space-between"><b>Embalse bajo (2007, sequía)</b><span id="opHistV"></span></div>
   <input id="opHist" type="range" min="0" max="100" value="60">
   <div class="row" style="justify-content:space-between"><b>Actual (PNOA)</b><span id="opNowV"></span></div>
   <input id="opNow" type="range" min="0" max="100" value="100">
@@ -298,9 +298,9 @@ input[type=range]{width:100%}
     <div class="row"><label class="hint">Casco <input id="boatHull" type="color" value="#ffffff"></label><label class="hint">Franja <input id="boatStripe" type="color" value="#c0392b"></label><label class="hint">Cubierta <input id="boatDeck" type="color" value="#d9d2c3"></label></div>
     <div id="boatPrev" style="height:56px;display:flex;align-items:center;gap:10px"></div>
   </details>
-  <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005: revisa cada punto, puede haber falsos positivos.</p>
+  <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005 (la foto que se ve del embalse seco es la de 2007, en color y con el agua más baja): revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-11 e</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-12</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -782,7 +782,7 @@ function renderDet(){
   });
   v.puntos.forEach(p=>{
     L.marker([p.lat,p.lon],{icon:divIcon(p.tipo,!p.verificado||p.dudosa)}).addTo(detLayer)
-      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto de 2005)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${estado(p.z,p.ze)}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
+      .bindPopup(()=>`<b>${ico(p.tipo)} ${nom(p.tipo)}</b> · ${p.id}<br>${fmt(p.lat,p.lon)}<br>Confianza ${(p.confianza*100|0)}%${p.dudosa?' · <b>dudosa</b> (orilla, revisar con la foto del embalse seco)':p.verificado?(p.fina?' ✔ verificada (recula, pasada fina: menos fiable)':' ✔ verificada'):' · sin verificar'}${p.agua_hoy?'<br><b>Bajo el agua</b> en la foto actual':p.bajo_agua?'<br><b>Se inunda con el embalse lleno</b> (orilla o cola de recula)':p.orilla?'<br>En la orilla, justo por encima del nivel máximo':''}${estado(p.z,p.ze)}${p.tam?`<br>Tamaño aprox. ${p.tam} m`:''}${p.nota?`<br><i>${esc(p.nota)}</i>`:''}<br><button onclick="discard('${p.id}')">Descartar</button>`);
   });
   v.puntos.slice(0,400).forEach(p=>{
     const d = document.createElement('div'); d.innerHTML = `${ico(p.tipo)} ${p.id} · ${nom(p.tipo)} <span class="hint">${(p.confianza*100|0)}%${p.dudosa?' ?':p.verificado?' ✔':' ?'}</span>`;
@@ -1287,7 +1287,7 @@ document.getElementById('veril').onclick = ()=>{ if (verilP) goTo(verilP[0], ver
 // ---------- Selector de mapa (cartas) ----------
 const CARTAS = [
   ['iso','🌈','Isobatas','Profundidad en colores y cifras'],
-  ['hist','🕰', STKEY==='jd'?'2005 seco':'1956', STKEY==='jd'?'Foto con el embalse en sequía':'Río, caminos y bancales de antes'],
+  ['hist','🕰', STKEY==='jd'?'2007 seco':'1956', STKEY==='jd'?'Foto con el embalse en sequía':'Río, caminos y bancales de antes'],
   ['hoy','🌊','Agua de hoy','Foto actual y orilla al nivel puesto'],
   ['foto','🛰','Foto actual','Ortofoto PNOA sin capas'],
   ['3d','🗻','Vista 3D','El fondo y las orillas en relieve']];

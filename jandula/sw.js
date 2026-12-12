@@ -1,27 +1,27 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='jandula-tiles';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='jandula-core-v19';
-const FONDO_REV='2026-12-11';         // cambia cuando se rehace el fondo: renueva esas teselas aunque estén guardadas
+const CORE='jandula-core-v20';
+const FONDO_REV='2026-12-12';         // cambia cuando se rehacen teselas (fondo, foto antigua): las renueva aunque estén guardadas
 const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','extras.js','extras2.js','extras3.js','extras4.js','vista3d.html','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(
   caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('jandula-')&&k!==TILES&&k!==CORE).map(k=>caches.delete(k))))
-  .then(renuevaFondo).catch(()=>{})
-  .then(()=>self.clients.claim())));
+  .then(()=>self.clients.claim()).then(()=>renueva()).catch(()=>{})));
+// se reintenta al abrir la app si el navegador cortó la renovación a medias
+let renovando=null; const renueva=()=> renovando || (renovando=renuevaFondo().catch(()=>{}).finally(()=>{ renovando=null; }));
 // El fondo se rehízo (orillas reales de varias ortofotos): sustituye las teselas viejas guardadas en el móvil
 async function renuevaFondo(){
   const c=await caches.open(TILES), marca=new Request('fondo-rev'), m=await c.match(marca);
   if(m && (await m.text())===FONDO_REV) return;
-  const viejas=(await c.keys()).filter(r=>r.url.includes('/tiles/fondo/'));
-  if(viejas.length){
-    let lista=[]; try{ lista=(await (await fetch('tiles.json',{cache:'no-cache'})).json()).filter(p=>p.startsWith('tiles/fondo/')); }catch(e){ return; }
-    for(let i=0;i<lista.length;i+=12) await Promise.all(lista.slice(i,i+12).map(p=>fetch(p,{cache:'reload'}).then(r=>{ if(r.ok) return c.put(p,r); }).catch(()=>{})));
-  }
+  // solo las que ya estaban guardadas en el móvil: el fondo y la foto del embalse seco (ahora la de 2007, en color)
+  const viejas=(await c.keys()).filter(r=>/\/tiles\/(fondo|antigua)\//.test(r.url));
+  for(let i=0;i<viejas.length;i+=12) await Promise.all(viejas.slice(i,i+12).map(r=>fetch(r.url,{cache:'reload'}).then(res=>{ if(res.ok) return c.put(r,res); }).catch(()=>{})));
   await c.put(marca,new Response(FONDO_REV));
 }
 self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
+  if(req.mode==='navigate') e.waitUntil(renueva());
   const url=new URL(req.url);
   // mapa antiguo del IGN (WMS): se guarda lo que se ve para poder usarlo sin conexión
   if(url.hostname==='www.ign.es' && url.pathname.includes('primera-edicion-mtn')){
