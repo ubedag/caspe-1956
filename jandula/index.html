@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081830">
 <title>Embalse del Jándula</title>
@@ -300,7 +301,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 2005 (la foto que se ve del embalse seco es la de 2007, en color y con el agua más baja): revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-12</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-14</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -1231,11 +1232,8 @@ document.getElementById('catchCsv').onclick = ()=>{
 };
 renderCatches();
 // ---------- Vista 3D ----------
-document.getElementById('btn3d').onclick = ()=>{
-  if ((watch!==null || navTarget) && !confirm('Vas a salir del mapa a la vista 3D. El GPS y los avisos se pararán hasta que vuelvas. ¿Seguir?')) return;
-  const c=map.getCenter(), q=new URLSearchParams({lat:c.lat.toFixed(5), lon:c.lng.toFixed(5), z:map.getZoom(), capa:'antigua', n:'Jándula', w:CV.W});
-  if (H!==null) q.set('h', H.toFixed(2));
-  location.href='vista3d.html?'+q.toString();
+document.getElementById('btn3d').onclick = ()=>{   // la vista 3D se abre encima del mapa: el GPS y los avisos siguen funcionando
+  import('./vista3d.js').then(m=>m.abre()).catch(e=>toast('No se pudo abrir la vista 3D: '+e.message));
 };
 // ---------- + Pez de un toque ----------
 const toast = (t,ms=3500)=>{ const e=document.getElementById('toast'); e.innerHTML=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms); };
