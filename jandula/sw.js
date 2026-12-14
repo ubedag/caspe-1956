@@ -1,7 +1,7 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='jandula-tiles';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='jandula-core-v23';
+const CORE='jandula-core-v25';
 const FONDO_REV='2026-12-12';         // cambia cuando se rehacen teselas (fondo, foto antigua): las renueva aunque estén guardadas
 const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','extras.js','extras2.js','extras3.js','extras4.js','leyenda.js','vista3d.html','vista3d.js','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
@@ -33,13 +33,13 @@ self.addEventListener('fetch',e=>{
     if(req.destination==='image') e.respondWith(caches.match(req).then(r=>r||fetch(req)));
     return;
   }
-  if(url.pathname.includes('/tiles/')){
-    e.respondWith(caches.match(req,{ignoreSearch:true}).then(r=>r||fetch(req).then(res=>{ if(res.ok){const cp=res.clone(); caches.open(TILES).then(c=>c.put(req,cp));} return res; })));
+  if(url.pathname.includes('/tiles/')){   // búsqueda exacta (rápida aunque haya miles de teselas guardadas)
+    e.respondWith(caches.match(req).then(r=>r||fetch(req).then(res=>{ if(res.ok && !req.headers.has('x-bt-dl')){const cp=res.clone(); caches.open(TILES).then(c=>c.put(req,cp));} return res; })));   // «Descargar todo» ya lo guarda él
     return;
   }
   // página y datos propios: primero internet (para recibir versiones nuevas), pero sin esperar más de 3 s con mala cobertura
   const red=fetch(req.url,{cache:'no-cache',credentials:'same-origin'}).then(res=>{ if(res.ok){const cp=res.clone(); caches.open(CORE).then(c=>c.put(req,cp));} return res; });
-  const cache=()=>caches.open(CORE).then(c=>c.match(req,{ignoreSearch:true}).then(r=>r||(req.mode==='navigate'?c.match('index.html'):null))).then(r=>r||caches.match(req,{ignoreSearch:true}));
+  const cache=()=>caches.open(CORE).then(c=>c.match(req,{ignoreSearch:true}).then(r=>r||(req.mode==='navigate'?c.match('index.html'):null))).then(r=>r||caches.match(req));
   red.catch(()=>{});
   e.respondWith((async()=>{
     try{ const r=await Promise.race([red, new Promise(ok=>setTimeout(()=>ok(null),3000))]); if(r) return r; }catch(err){}

@@ -301,7 +301,7 @@ input[type=range]{width:100%}
   </details>
   <p class="hint">Imágenes © Instituto Geográfico Nacional (PNOA, PNOA histórico). Detección automática por IA sobre el vuelo de 1956: revisa cada punto, puede haber falsos positivos.</p>
 </div>
-  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-14 c</p>
+  <p class="hint" id="appVer" style="text-align:center;margin-top:10px">Bass Tracking · versión 2026-12-14 d</p>
 </aside>
 <div id="catchDlg"><div class="box">
   <h1 style="font-size:17px">🐟 Nueva captura</h1>
@@ -1402,19 +1402,24 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       const list = await (await fetch('tiles.json', {cache:'no-store'})).json();
       const files = [...list];  // la página y los datos los guarda el service worker
       const cache = await caches.open(CACHE);
-      let i = 0, ok = 0, fail = 0; prog.max = files.length;
+      let ok = 0, fail = 0; prog.max = files.length;
+      const pinta = ()=>{ prog.value = ok + fail; info.textContent = `Descargando… ${ok + fail} de ${files.length}${fail ? ` (${fail} fallos)` : ''}`; };
+      // lo que ya está guardado no se vuelve a bajar
+      const pend = [];
+      for (const f of files){ const u = new URL(f, location.href).href; if (await cache.match(u)) ok++; else pend.push(u); if ((ok + pend.length) % 500 === 0) pinta(); }
+      pinta();
+      // por lotes: cada lote se guarda de una vez (mucho más rápido en el móvil); la cabecera evita que el service worker lo guarde otra vez
+      const pide = u => new Request(u, {headers: {'x-bt-dl': '1'}});
+      let k = 0;
       const worker = async ()=>{
-        while (i < files.length){
-          const u = new URL(files[i++], location.href).href;
-          try{
-            if (!(await cache.match(u))){ const r = await fetch(u); if (!r.ok) throw 0; await cache.put(u, r); }
-            ok++;
-          }catch(e){ fail++; }
-          prog.value = ok + fail;
-          info.textContent = `Descargando… ${ok + fail} de ${files.length}${fail ? ` (${fail} fallos)` : ''}`;
+        while (k < pend.length){
+          const lote = pend.slice(k, k += 40);
+          try{ await cache.addAll(lote.map(pide)); ok += lote.length; }
+          catch(e){ for (const u of lote){ try{ const r = await fetch(pide(u)); if (!r.ok) throw 0; await cache.put(u, r); ok++; }catch(e2){ fail++; } } }
+          pinta();
         }
       };
-      await Promise.all(Array.from({length:6}, worker));
+      await Promise.all(Array.from({length:4}, worker));
       if (fail){ info.textContent = `Terminado con ${fail} fallos de ${files.length}. Pulsa otra vez para reintentar los que faltan.`; }
       else { store.set('cxDl2', {t:Date.now(), n:files.length}); info.textContent = `✓ Todo descargado (${files.length} archivos). Ya puedes usarla sin conexión.`; }
     }catch(e){ info.textContent = 'Error al descargar: ' + e.message + '. Comprueba la conexión y vuelve a intentarlo.'; }

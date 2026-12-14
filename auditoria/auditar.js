@@ -1,7 +1,8 @@
 /* Auditoría automática de Bass Tracking (Caspe y Jándula).
    Uso:  python3 auditoria/simulado.py   (una vez)   y luego   node auditoria/auditar.js
    Arranca un servidor local, abre las dos apps en tamaño móvil y de ordenador con datos simulados
-   (tiempo, clima, satélite, sonda) y comprueba cada función. Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
+   (tiempo, clima, satélite, sonda) y comprueba cada función. Al final, «Descargar todo» y la app SIN CONEXIÓN
+   (servidor apagado): mapas, zonas, 3D, navegación, capturas… (SIN_OFFLINE=1 la salta; SOLO_OFFLINE=1 hace solo esa). Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), {spawn} = require('child_process');
 const RAIZ = path.resolve(__dirname, '..'), SIM = path.join(__dirname, '.simulado'), CAP = path.join(__dirname, 'capturas'), PORT = 8790;
 if (!fs.existsSync(SIM + '/datos.json')) { console.error('Primero: python3 auditoria/simulado.py'); process.exit(2); }
@@ -149,11 +150,92 @@ async function app(browser, emb, ruta, movil) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------------------------------------------
+// SIN CONEXIÓN: «Descargar todo» con internet y después la app sin red (el servidor se apaga de verdad)
+// ---------------------------------------------------------------------------------------------------
+async function sinConexion(emb, ruta, puerto) {
+  const E = emb + '·sin red', os = require('os');
+  const srv = spawn('python3', ['-m', 'http.server', String(puerto)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-offline-'));
+  const ctx = await chromium.launchPersistentContext(dir, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, timezoneId: 'Europe/Madrid',
+    geolocation: {latitude: DATOS.puntos[emb][0], longitude: DATOS.puntos[emb][1]}, permissions: ['geolocation']});
+  const base = `http://localhost:${puerto}/`, carpeta = ruta.includes('/') ? ruta.slice(0, ruta.lastIndexOf('/') + 1) : '';
+  const errs = [], fallidas = new Set();
+  try {
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(e.message));
+    // 1. con conexión: abrir, que se instale el service worker, y «Descargar todo»
+    await p.goto(base + ruta); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(4000);
+    ok(E, 'service worker instalado y controlando la página', await p.evaluate(() => !!navigator.serviceWorker.controller));
+    await p.evaluate(() => { const i = document.getElementById('pct'); if (!i.value) { i.value = 50; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); } });
+    const t0 = Date.now();
+    await p.evaluate(() => document.getElementById('dlAll').click());
+    await p.waitForFunction(() => /Todo descargado|Terminado con|Error al descargar/.test(document.getElementById('dlInfo').innerText), null, {timeout: 2400000});
+    const dl = await p.$eval('#dlInfo', e => e.innerText);
+    ok(E, '«Descargar todo» termina sin fallos', /Todo descargado/.test(dl), `${dl} · ${Math.round((Date.now() - t0) / 1000)} s`);
+    // todo lo de tiles.json y los archivos de la app, de verdad en la caché
+    const falta = await p.evaluate(async () => {
+      const L_ = await (await fetch('tiles.json')).json(), f = [];
+      for (const u of L_) if (!(await caches.match(new URL(u, location.href).href))) f.push(u);
+      const nucleo = ['index.html', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'leyenda.js', 'vista3d.js', 'detecciones.js', 'lib/leaflet.js', 'lib/three.module.min.js', 'lib/OrbitControls.js', 'tiles.json', 'manifest.json'];
+      for (const u of nucleo) if (!(await caches.match(new URL(u, location.href).href, {ignoreSearch: true}))) f.push(u);
+      return {n: L_.length, f}; });
+    ok(E, 'todas las imágenes y archivos guardados en el móvil', !falta.f.length, falta.f.length ? `faltan ${falta.f.length}: ${falta.f.slice(0, 5).join(', ')}` : `${falta.n} imágenes + la app`);
+    // 2. sin conexión: se apaga el servidor y se corta la red
+    srv.kill(); await new Promise(r => setTimeout(r, 500)); await ctx.setOffline(true);
+    const L_ = new Set(JSON.parse(fs.readFileSync(path.join(RAIZ, carpeta, 'tiles.json'))));
+    ctx.on('requestfailed', r => { const u = r.url(); if (u.startsWith(base) && !r.serviceWorker()) {   // lo que pide la página (los intentos de red del service worker no cuentan: luego sirve lo guardado)
+ const rel = u.slice(base.length).split('?')[0], enApp = rel.startsWith(carpeta) ? rel.slice(carpeta.length) : null; if (enApp === null || L_.has(enApp) || !enApp.startsWith('tiles/')) fallidas.add(rel); } });
+    const tc0 = Date.now(); await p.reload({waitUntil: 'load', timeout: 120000}); const tCarga = (Date.now() - tc0) / 1000; await p.waitForTimeout(5000);
+    ok(E, 'abre rápido sin conexión (con todo descargado)', tCarga < 15, `${tCarga.toFixed(1)} s`);
+    ok(E, 'la app abre sin conexión', await p.evaluate(() => typeof map !== 'undefined' && !!document.getElementById('bar').children.length));
+    ok(E, 'conserva el nivel y pinta el embalse', await p.evaluate(() => H !== null && document.getElementById('pct').value !== ''), await p.$eval('#pct', e => e.value));
+    for (const c of ['iso', 'hist', 'hoy', 'foto']) {
+      const r = await p.evaluate(async c => { setCarta(c); map.setView(map.getCenter(), 15); await new Promise(r => setTimeout(r, 3500));
+        // capas de imagen visibles (fotos, relieve, colores del fondo): cada tesela es un canvas; se mira que tenga dibujo
+        const vis = [...document.querySelectorAll('.leaflet-pane .leaflet-layer')].filter(l => +getComputedStyle(l).opacity > 0.05 && getComputedStyle(l.parentNode).display !== 'none');
+        const r0 = map.getContainer().getBoundingClientRect(); let n = 0, ok = 0;
+        for (const l of vis) for (const t of l.querySelectorAll('canvas.leaflet-tile, img.leaflet-tile')) { const b = t.getBoundingClientRect();
+          if (b.right < r0.left || b.left > r0.right || b.bottom < r0.top || b.top > r0.bottom) continue; n++;
+          if (t.tagName === 'IMG') { if (t.complete && t.naturalWidth) ok++; continue; }
+          const d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i]) { ok++; break; } }
+        return {n, ok, capas: vis.length}; }, c);
+      ok(E, `mapa «${c}» sin conexión: se ven las imágenes`, r.n > 0 && r.ok / r.n > 0.6, `${r.ok} de ${r.n} teselas con dibujo en ${r.capas} capas`);
+    }
+    await p.evaluate(() => setCarta('iso'));
+    ok(E, 'estructuras y marcas de pesca', await p.evaluate(() => DET.puntos.length > 0 && document.querySelectorAll('.det-ico').length > 0));
+    const term = await p.evaluate(async () => { try { await btTermo.actualiza(); } catch (e) {} const R = btTermo.HOY; return R ? {n: R.zonas.length, f: R.EST.f} : null; });
+    ok(E, 'agua caliente/fría y zonas 🎯 sin conexión', term && term.n > 0, term ? `${term.n} zonas · ${term.f}` : await p.$eval('#tmInfo', e => e.innerText));
+    ok(E, 'dónde pescar hoy ⭐ sin conexión', await p.evaluate(() => { btDebug2.pintaSitios(); return btDebug2.SITIOS().length > 0; }));
+    ok(E, 'leyenda sin conexión', await p.evaluate(() => document.querySelectorAll('#leyenda .lgF').length > 50));
+    const nav = await p.evaluate(async pt => { goTo(pt[0], pt[1], 'Prueba'); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('navBox').innerText; }, DATOS.puntos[emb]);
+    ok(E, 'ir en barca sin conexión', /\d\s?(m|km)\b/.test(nav) && !/Sin ruta/.test(nav), nav);
+    const tc = await p.evaluate(async () => { const n = catches.length; document.getElementById('fishBtn').click(); await new Promise(r => setTimeout(r, 800));
+      await new Promise(r => setTimeout(r, 1500)); const b = document.getElementById('cSave'); if (b && b.offsetParent) b.click(); await new Promise(r => setTimeout(r, 500)); return catches.length - n; });
+    ok(E, 'apuntar una captura sin conexión', tc >= 1, `+${tc}`);
+    await p.evaluate(() => document.getElementById('btn3d').click());
+    const v3 = await p.waitForFunction(() => document.getElementById('v3dLoad') && document.getElementById('v3dLoad').style.display === 'none' && /Vista 3D/.test(document.getElementById('v3dInfo').innerText), null, {timeout: 90000}).then(() => true).catch(() => false);
+    ok(E, 'vista 3D sin conexión', v3, await p.$eval('#v3dInfo', e => e.innerText).catch(() => 'no se abrió'));
+    await p.screenshot({path: `${CAP}/${emb}_sin_red_3d.png`});
+    await p.evaluate(() => { const b = document.getElementById('v3dBack'); if (b) b.click(); });
+    await p.waitForTimeout(800); await p.screenshot({path: `${CAP}/${emb}_sin_red.png`});
+    // la portada y el otro embalse no descargado: la portada abre; el otro avisa sin romper
+    const pi = await ctx.newPage(); pi.on('pageerror', e => errs.push('inicio: ' + e.message));
+    await pi.goto(base + 'inicio.html').catch(() => {}); await pi.waitForTimeout(1500);
+    ok(E, 'la portada abre sin conexión', /Bass Tracking/i.test(await pi.content()));
+    await pi.close();
+    ok(E, 'ninguna imagen ni archivo de la app falla sin conexión', !fallidas.size, [...fallidas].slice(0, 8).join(', '));
+    ok(E, 'sin errores de JavaScript sin conexión', !errs.length, errs.slice(0, 3).join(' | '));
+  } finally { await ctx.close(); srv.kill(); fs.rmSync(dir, {recursive: true, force: true}); }
+}
+
 (async () => {
   const srv = spawn('python3', ['-m', 'http.server', String(PORT)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch();
-  try { for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']]) for (const movil of [true, false]) {
-    try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } } }
+  try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']]) for (const movil of [true, false]) {
+    try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } }
+    if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794]]) {
+      try { await sinConexion(emb, ruta, pu); } catch (e) { ok(emb + '·sin red', 'la prueba sin conexión terminó sin romperse', false, e.message); } } }
   finally { await b.close(); srv.kill(); }
   informe.push(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`); console.log(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`);
   fs.writeFileSync(path.join(__dirname, 'informe.txt'), informe.join('\n')); process.exit(fallos ? 1 : 0);
