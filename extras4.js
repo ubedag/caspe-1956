@@ -175,6 +175,9 @@ async function calcula(sel){
   const umbral = vals.length ? vals[Math.floor(vals.length*0.12)] : Infinity, top = vals.length ? vals[0] : 0;
   const orden=idx.filter(i=>sc[i]>=umbral).sort((a,b)=>sc[b]-sc[a]), zonas=[];
   for (const i of orden){ if (zonas.length>=6) break; const x=i%W, y=(i/W)|0, ll=t2ll(DEM.x0+(x+0.5)/DEM.T, DEM.y0+(y+0.5)/DEM.T, 13);
+    if (dep[i]<1 || x<1 || y<1 || x>=W-1 || y>=Hh-1) continue;   // nunca en la orilla ni fuera: al menos 1 m y agua alrededor
+    let rodeada=true; for (let a=-1;a<=1&&rodeada;a++) for (let b=-1;b<=1;b++) if (!agua((y+a)*W+x+b)){ rodeada=false; break; }
+    if (!rodeada) continue;
     if (zonas.some(z=>distM(z.ll,ll)<800)) continue;
     zonas.push({i, ll, d:dep[i], dT:dT[i], dTn:dTn[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], pend:pend[i], ds:DS[i]/3*pm, s:sc[i]}); }
   let mn=0, mx=0; for (const i of idx){ if (dT[i]<mn) mn=dT[i]; if (dT[i]>mx) mx=dT[i]; }

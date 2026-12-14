@@ -75,6 +75,17 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'en primavera lo somero está más caliente', termo['3'].mx > 1, `máx ${termo['3'].mx.toFixed(1)} °C`);
   ok(E, 'en verano las zonas no están en el agua recalentada', termo['6'].dT < 1 && termo['6'].d >= termo['6'].rango[0] - 1, `${termo['6'].d.toFixed(1)} m, ${termo['6'].dT.toFixed(1)} °C`);
   ok(E, 'la zona 1 cae en la profundidad de la época', Object.values(termo).every(r => r.d >= r.rango[0] - 1.5 && r.d <= r.rango[1] + 2.5));
+  // ⭐ y 🎯 nunca fuera del agua: profundidad en el mapa del fondo fino (z16→z12) con el nivel puesto
+  const seco = await p.evaluate(async () => {
+    await btTermo.actualiza(); btDebug2.pintaSitios(); await new Promise(r => setTimeout(r, 800)); btDebug2.pintaSitios();
+    const h = H !== null ? H : CV.L, img = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; });
+    async function prof(la, lo){ for (const z of [16, 15, 14, 13, 12]){ const n = 2 ** z, fx = (lo + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * n, x = Math.floor(fx), y = Math.floor(fy);
+      const im = await img(`tiles/fondo/${z}/${x}/${y}.png`); if (!im) continue; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const d = g.getImageData(Math.floor((fx - x) * 256), Math.floor((fy - y) * 256), 1, 1).data; return d[0] && d[3] ? h - (FONDO.H0 + (d[0] - 1) * (FONDO.L - FONDO.H0) / 253) : -99; } return -99; }
+    const mal = []; for (const s of btDebug2.SITIOS()) { const d = await prof(s.ll[0], s.ll[1]); if (!(d > 0)) mal.push('⭐' + s.tipo + ' ' + d.toFixed(1)); }
+    for (const z of (btTermo.HOY && btTermo.HOY.zonas) || []) { const d = await prof(z.ll[0], z.ll[1]); if (!(d > 0)) mal.push('🎯 ' + d.toFixed(1)); }
+    return {n: btDebug2.SITIOS().length + ((btTermo.HOY && btTermo.HOY.zonas) || []).length, mal}; });
+  ok(E, 'sitios ⭐ y zonas 🎯 siempre dentro del agua', seco.n > 0 && !seco.mal.length, seco.mal.join(', ') || `${seco.n} comprobados`);
   await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = '3'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
   ok(E, 'capa de zonas en el mapa', await esp(() => /mediados de abril/.test(document.getElementById('tmInfo').innerText) && document.querySelectorAll('#tmList .site').length > 0), await T('#tmInfo'));
   await p.evaluate(() => { const s = document.getElementById('tmVer'); s.value = 't'; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(500);

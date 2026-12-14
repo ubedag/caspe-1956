@@ -134,7 +134,7 @@ function candidatos(){
   (P.colas||[]).forEach(q=>{ const ll=q.p||q; C.push({ll, z:q.z!=null?q.z:(q.ze!=null?q.ze:null), tipo:'cola', nom:'Cola de recula', ico:'🎯'}); });
   (P.lomas||[]).forEach(q=>{ const z=q.z!=null?q.z:q.ze; if(z!=null) C.push({ll:q.p, z, tipo:'loma', nom:'Loma sumergida', ico:'⛰'}); });
   (P.vegetacion||[]).forEach(v=>{ if(v.p&&v.p.length){ const la=v.p.reduce((a,b)=>a+b[0],0)/v.p.length, lo=v.p.reduce((a,b)=>a+b[1],0)/v.p.length; C.push({ll:[la,lo], z:null, tipo:'vegetacion', nom:'Vegetación inundada', ico:'🌿', area:v.area}); } });
-  (META.cortados||[]).forEach(l=>{ const m=l[Math.floor(l.length/2)]; C.push({ll:m, z:null, tipo:'veril', nom:'Cortado / veril', ico:'🧱'}); });
+  (META.cortados||[]).forEach(l=>{ const m=l[Math.floor(l.length/2)]; C.push({ll:m, z:null, tipo:'veril', nom:'Cortado / veril', ico:'🧱', pts:l}); });
   return C;
 }
 const CANDS = candidatos();
@@ -156,13 +156,38 @@ function cebosHoy(){
   const top=Object.entries(lu).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
   return top.length ? `Con condiciones parecidas te han funcionado: <b>${top.map(esc).join(', ')}</b>.` : '';
 }
+// profundidad con el nivel hh en un punto según el mapa del fondo (rejilla de extras3); null = fuera del agua; undefined = aún sin cargar
+function demCel(ll){ const D=window.btDebug3&&btDebug3.DEM; if(!D||!D.W) return undefined; const n=2**13, fx=(ll[1]+180)/360*n, fy=(1-Math.asinh(Math.tan(ll[0]*Math.PI/180))/Math.PI)/2*n;
+  const x=Math.floor((fx-D.x0)*D.T), y=Math.floor((fy-D.y0)*D.T); return (x<0||y<0||x>=D.W||y>=D.Hh) ? null : {D,x,y}; }
+function profFondo(ll, hh){ const c=demCel(ll); if(!c) return c; const f=c.D.fz[c.y*c.D.W+c.x]; return isNaN(f)||f>=hh ? null : hh-f; }
+// el punto con agua (≥ pmin m) más cercano a alguno de los puntos dados, a menos de rM metros
+function aguaCerca(pts, hh, rM, pmin){
+  let best=null, bd=Infinity;
+  for (const p of pts){ const c=demCel(p); if(!c) { if (c===undefined) return undefined; continue; } const {D,x,y}=c, r=Math.ceil(rM/D.pm);
+    for (let dy=-r;dy<=r;dy++) for (let dx=-r;dx<=r;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=D.W||yy>=D.Hh) continue;
+      const f=D.fz[yy*D.W+xx], d2=dx*dx+dy*dy; if (isNaN(f) || hh-f<pmin || d2>r*r || d2>=bd) continue;
+      // las 8 celdas de alrededor también con agua: que no quede en la misma orilla
+      let ok=true; for (let a=-1;a<=1&&ok;a++) for (let b=-1;b<=1;b++){ const k=(yy+a)*D.W+xx+b, g=D.fz[k]; if (!(g<hh)) { ok=false; break; } }
+      if (!ok) continue; bd=d2; const n=2**13, tx=D.x0+(xx+0.5)/D.T, ty=D.y0+(yy+0.5)/D.T;
+      best=[Math.atan(Math.sinh(Math.PI*(1-2*ty/n)))*180/Math.PI, tx/n*360-180]; } }
+  return best;
+}
+let demPedido=false;
 function pintaSitios(){
   if (!EST) return;
   const pu=prefsUsuario(), rango = pu&&pu.prof ? [Math.max(0.5,(pu.prof[0]+EST.d[0])/2), (pu.prof[1]+EST.d[1])/2] : EST.d;
   const desde = lastFix || S('Ramp',null) || null;
   const w = vientoAhora(S('wx2',null));
-  const sc = CANDS.map(s=>{
-    let p=0, prof=null, why=[];
+  const hh = H!==null ? H : (typeof CV!=='undefined' && CV.L!=null ? CV.L : null);   // sin nivel puesto, el embalse lleno (como el mapa)
+  if (hh!==null && demCel(CANDS[0]?CANDS[0].ll:[0,0])===undefined && !demPedido && window.btDebug3){ demPedido=true; btDebug3.cargaDEM().then(()=>pintaSitios()).catch(()=>{}); }
+  const sc = CANDS.map(s0=>{
+    let p=0, prof=null, why=[], s=s0;
+    // nunca fuera del agua: comprobado con el nivel de hoy y el mapa del fondo
+    if (hh!==null){
+      if (s.z!=null){ if (hh-s.z<=0.3) return null; const pf=profFondo(s.ll,hh); if (pf===null && !aguaCerca([s.ll],hh,40,0.3)) return null; }
+      else if (s.tipo==='veril'){ const q=aguaCerca(s.pts||[s.ll], hh, 120, 1.5); if (!q) return null; s={...s, ll:q}; }   // el pie del cortado, ya en el agua
+      else { const q=aguaCerca([s.ll],hh,80,0.8); if (!q) return null; s={...s, ll:q}; }   // colas y vegetación: el agua de verdad más cercana, con agua alrededor
+    }
     if (H!==null && s.z!=null){ prof=H-s.z; if (prof<=0.3) return null;
       if (prof>=rango[0] && prof<=rango[1]){ p+=4; why.push(`${n1(prof)} m`);} else { const dd=prof<rango[0]?rango[0]-prof:prof-rango[1]; p+=Math.max(0,3-dd); if(dd<3) why.push(`${n1(prof)} m`); } }
     else if (s.tipo==='cola' || s.tipo==='vegetacion') { if (EST.d[0]<=3) { p+=2; why.push('somero'); } }
@@ -379,10 +404,12 @@ seccion('nivel', `<h2>🤖 Nivel automático</h2>
 const nvAuto=$('nvAuto'); nvAuto.checked=S('NvAuto',true); nvAuto.onchange=()=>{ SS('NvAuto',nvAuto.checked); if(nvAuto.checked) nivelAuto(true); };
 async function nivelAuto(forzar){
   try{
-    const r=await fetch((STKEY==='jd'?'../':'')+'niveles.json',{cache:'no-cache'}); if(!r.ok) throw 0; const j=await r.json(); const e=j[STKEY==='jd'?'jandula':'caspe']; if(!e||e.pct==null) throw 0;
+    const r=await fetch((STKEY==='jd'?'../':'')+'niveles.json',{cache:'no-cache'}); if(!r.ok) throw 0; const j=await r.json(); const e0=j[STKEY==='jd'?'jandula':'caspe']; if(!e0||e0.pct==null) throw 0;
+    const u=(e0.hist||[]).slice(-1)[0], e = u && u[2]!=null && u[0].slice(0,10)>e0.fecha ? {...e0, fecha:u[0].slice(0,10), pct:+u[2].toFixed(2), hm3:+u[1].toFixed(1)} : e0;   // la lectura más reciente
     $('nvInfo').innerHTML=`Dato del ${new Date(e.fecha).toLocaleDateString('es-ES')}: <b>${e.pct}%</b>${e.hm3?` (${e.hm3} hm³)`:''} · fuente ${esc(e.fuente||'')}.`;
     const dias=(Date.now()-new Date(e.fecha+'T12:00').getTime())/864e5;
-    if (dias>2.5){ $('nvInfo').innerHTML+=` <b style="color:#e65100">⚠️ Dato de hace ${Math.round(dias)} días</b>: no lo pongo solo; compruébalo y escríbelo a mano.`; return; }
+    if (dias>10){ $('nvInfo').innerHTML+=` <b style="color:#e65100">⚠️ Dato de hace ${Math.round(dias)} días</b>: no lo pongo solo; compruébalo y escríbelo a mano.`; return; }
+    if (dias>2.5) $('nvInfo').innerHTML+=` <b style="color:#e65100">⚠️ Es de hace ${Math.round(dias)} días</b> (la fuente no ha publicado otro): si sabes el nivel de hoy, escríbelo.`;
     if (!nvAuto.checked) return;
     const manual=S('PctManualT',0), pctIn=$('pct'); if(!pctIn) return;
     if (forzar || Date.now()-manual>36*3600e3 || pctIn.value===''){ if (String(pctIn.value)!==String(e.pct)){ pctIn.value=e.pct; pctIn.dispatchEvent(new Event('input')); SS('PctManualT',0); toast(`🤖 Nivel del ${new Date(e.fecha).toLocaleDateString('es-ES')}: ${e.pct}%`); } }
@@ -394,5 +421,5 @@ setTimeout(()=>nivelAuto(false), 3000);
 
 // arranque
 pintaAgua(true); setTimeout(pintaViento, 3500);
-window.btDebug2 = {NORMAL, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
+window.btDebug2 = {NORMAL, profFondo, aguaCerca, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
 })();
