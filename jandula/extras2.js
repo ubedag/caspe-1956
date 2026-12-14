@@ -215,7 +215,7 @@ function pintaViento(){
   const b=map.getBounds(), sp=Math.max(b.getNorth()-b.getSouth(), 0.002)/5;
   const pol = orillaActual();
   for (let la=b.getSouth()+sp/2; la<b.getNorth(); la+=sp) for (let lo=b.getWest()+sp/2; lo<b.getEast(); lo+=sp*1.3){
-    L.marker([la,lo],{icon:L.divIcon({className:'',html:`<div style="transform:rotate(${hacia}deg);font-size:${Math.min(30,14+w.v*0.6)}px;color:#e3f2fd;text-shadow:0 0 3px #000;opacity:.85">⬆</div>`,iconSize:[30,30],iconAnchor:[15,15]}),interactive:false}).addTo(vtLayer); }
+    L.marker([la,lo],{icon:L.divIcon({className:'',html:`<div style="transform:rotate(${hacia}deg);font-size:${Math.min(30,14+w.v*0.6)}px;color:#e3f2fd;text-shadow:0 0 3px #000;opacity:.85">⬆︎</div>`,iconSize:[30,30],iconAnchor:[15,15]}),interactive:false}).addTo(vtLayer); }
   if (w.v<6){ vtLayer.addTo(map); return; }
   // orillas batidas: tramo de orilla cuya normal hacia tierra apunta hacia donde va el viento
   const kx=Math.cos(CEN.lat*Math.PI/180);
