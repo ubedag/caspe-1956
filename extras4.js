@@ -193,6 +193,8 @@ const PAL=[[49,54,149],[116,173,209],[255,255,191],[244,109,67],[165,0,38]];
 function color(v){ const t=clamp((v+2.5)/5,0,1)*4, i=Math.min(3,Math.floor(t)), f=t-i, a=PAL[i], b=PAL[i+1]; return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f]; }
 let ov=null, ovURL=null; const zLayer=L.layerGroup();
 function quita(){ if (ov){ map.removeLayer(ov); ov=null; } if (ovURL){ URL.revokeObjectURL(ovURL); ovURL=null; } map.removeLayer(zLayer); $('tmLeg').innerHTML=''; }
+// cómo pescar la zona (tecnica.js): con la luz, el viento y la presión de ahora solo si es la de hoy
+function tecZona(R,z){ const TQ=window.btTecnica; if (!TQ) return null; return TQ.para({tipo:TQ.tipoZona(z), prof:z.d}, {fase:R.EST.f, hoy:!!R.hoy}); }
 function zonaTxt(R,z){
   const out=[`${n1(z.d)} m de fondo`];
   if (Math.abs(z.dT)>=0.4) out.push(`agua ${sg(z.dT)} °C ${z.dT>0?'más caliente':'más fresca'} que el centro`);
@@ -221,7 +223,7 @@ function pinta(R){
     $('tmLeg').innerHTML = `<div class="leg4"><i style="background:linear-gradient(90deg,rgba(0,200,120,.5),#00ff28)"></i><span>mejor</span></div>`;
     zLayer.clearLayers();
     R.zonas.forEach((z,n)=>L.marker(z.ll,{icon:L.divIcon({className:'',html:`<div style="background:#1b5e20;color:#fff;border:2px solid #b9f6ca;border-radius:13px;width:28px;height:26px;line-height:22px;text-align:center;font:bold 13px system-ui;box-shadow:0 0 6px #000">🎯${n+1}</div>`,iconSize:[30,26],iconAnchor:[15,13]}),zIndexOffset:800})
-      .bindPopup(()=>`<b>🎯 Zona ${n+1} · ${esc(R.EST.f)}</b><br>${zonaTxt(R,z)}${z.donde?`<br>${esc(z.donde)}`:''}<br>Agua en superficie ≈ ${n1(R.t+z.dT)} °C${z.d<2.5?'<br>⚠️ Profundidad del mapa del fondo: en colas y desembocaduras puede haber menos por el sedimento. Ojo a la hélice.':''}<br>${fmt(z.ll[0],z.ll[1])}<br><button onclick="btPlanAdd&&btPlanAdd(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},'Zona ${n+1}');this.textContent='✔ En el recorrido'">➕ Al recorrido</button>`).addTo(zLayer));
+      .bindPopup(()=>`<b>🎯 Zona ${n+1} · ${esc(R.EST.f)}</b><br>${zonaTxt(R,z)}${z.donde?`<br>${esc(z.donde)}`:''}<br>Agua en superficie ≈ ${n1(R.t+z.dT)} °C${(t=>t?'<br>'+t.det:'')(tecZona(R,z))}${z.d<2.5?'<br>⚠️ Profundidad del mapa del fondo: en colas y desembocaduras puede haber menos por el sedimento. Ojo a la hélice.':''}<br>${fmt(z.ll[0],z.ll[1])}<br><button onclick="btPlanAdd&&btPlanAdd(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},'Zona ${n+1}');this.textContent='✔ En el recorrido'">➕ Al recorrido</button>`).addTo(zLayer));
     zLayer.addTo(map);
   }
   ctx.putImageData(im,0,0);
@@ -238,7 +240,7 @@ function textos(R){
     + `🐟 ${R.pref>0.3?'Busca el agua <b>más caliente</b>':R.pref<-0.3?'Busca el agua <b>más fresca</b>':'La temperatura importa menos que la sombra, el viento y el pasto'}: ${R.F.txt}<br>`
     + `Profundidad que se busca: <b>${R.EST.d[0]}-${R.EST.d[1]} m</b>. ${R.vt?`Viento ${R.vt.fuente}: del ${dir8(R.vt.dir)}, ≈ ${n0(R.vt.v)} km/h${R.estrat?' (con el agua estratificada, empuja el agua caliente hacia la orilla que lo recibe)':''}.`:'Sin datos de viento.'}`
     + (R.sinNivel ? '<br>⚠️ <b>Pon el % del embalse</b> en 💧 Nivel: ahora se calcula con el embalse lleno.' : '');
-  $('tmList').innerHTML = R.zonas.map((z,n)=>`<div class="site" data-z="${n}"><span class="r">${n+1}</span><div>🎯 ${zonaTxt(R,z)}<br><span class="hint" id="tmZ${n}"></span></div></div>`).join('') || '<div class="hint">No hay zonas que encajen con esta época y este nivel.</div>';
+  $('tmList').innerHTML = R.zonas.map((z,n)=>`<div class="site" data-z="${n}"><span class="r">${n+1}</span><div>🎯 ${zonaTxt(R,z)}${(t=>t?`<br><span class="tec2">${t.linea}</span>`:'')(tecZona(R,z))}<br><span class="hint" id="tmZ${n}"></span></div></div>`).join('') || '<div class="hint">No hay zonas que encajen con esta época y este nivel.</div>';
   // dónde cae cada zona: tramo del embalse, km desde la presa y si está dentro de una recula
   (async()=>{ for (let n=0;n<R.zonas.length;n++){ const z=R.zonas[n]; try{
       if (!z.donde){ const c=D3().contextoAgua ? await D3().contextoAgua(z.ll[0],z.ll[1]) : null;

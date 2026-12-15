@@ -87,6 +87,20 @@ async function app(browser, emb, ruta, movil) {
     for (const z of (btTermo.HOY && btTermo.HOY.zonas) || []) { const d = await prof(z.ll[0], z.ll[1]); if (!(d > 0)) mal.push('🎯 ' + d.toFixed(1)); }
     return {n: btDebug2.SITIOS().length + ((btTermo.HOY && btTermo.HOY.zonas) || []).length, mal}; });
   ok(E, 'sitios ⭐ y zonas 🎯 siempre dentro del agua', seco.n > 0 && !seco.mal.length, seco.mal.join(', ') || `${seco.n} comprobados`);
+  // cómo pescar cada sitio: técnica, señuelo, color y peso en ⭐ y 🎯, para todas las épocas y tipos de sitio
+  const tec = await p.evaluate(() => {
+    const sit = btDebug2.SITIOS(), zon = (btTermo.HOY && btTermo.HOY.zonas) || [];
+    const lista = [...document.querySelectorAll('#hoyList .tec2')].length, listaZ = [...document.querySelectorAll('#tmList .tec2')].length;
+    const pop = zon[0] ? btTecnica.para({tipo: btTecnica.tipoZona(zon[0]), prof: zon[0].d}, {fase: btTermo.HOY.EST.f}).det : '';
+    let mal = []; for (const f of Object.keys(btTecnica.T)) for (const t of ['veril', 'loma', 'punta', 'casa', 'cola', 'vegetacion', 'otro']) for (const d of [1, 5, 12]) {
+      const x = btTecnica.para({tipo: t, prof: d}, {fase: f, hoy: false}); if (!x.principal || !x.alternativa || x.principal === x.alternativa || !/Color/.test(x.det)) mal.push(f + '/' + t); }
+    const fr = btTecnica.para({tipo: 'cola', prof: 1.5}, {fase: 'Freza', hoy: false}), inv = btTecnica.para({tipo: 'veril', prof: 10}, {fase: 'Invierno', hoy: false});
+    return {sit: sit.length, conTec: sit.filter(x => x.tec && /🎣/.test(x.tec.linea)).length, lista, listaZ, zon: zon.length, pop, mal, fr: fr.principal, inv: inv.principal + ' ' + inv.peso};
+  });
+  ok(E, 'cada sitio ⭐ dice cómo pescarlo (técnica, color, peso)', tec.sit > 0 && tec.conTec === tec.sit && tec.lista === tec.sit, `${tec.conTec}/${tec.sit} · en la lista ${tec.lista}`);
+  ok(E, 'cada zona 🎯 dice cómo pescarla', tec.zon > 0 && tec.listaZ === tec.zon && /Cómo pescarlo/.test(tec.pop) && /Si no pica/.test(tec.pop), tec.pop.replace(/<[^>]+>/g, ''));
+  ok(E, 'técnica para todas las épocas y sitios', !tec.mal.length, tec.mal.slice(0, 5).join(', ') || '9 épocas × 7 sitios × 3 profundidades');
+  ok(E, 'criterio: en freza finesse lento en lo somero; en invierno lento y pesado en lo hondo', /Texas sin plomo|Wacky/.test(tec.fr) && /Jig de fútbol 21 g|Drop shot 14 g/.test(tec.inv), `freza: ${tec.fr} · invierno 10 m: ${tec.inv}`);
   await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = '3'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
   ok(E, 'capa de zonas en el mapa', await esp(() => /mediados de abril/.test(document.getElementById('tmInfo').innerText) && document.querySelectorAll('#tmList .site').length > 0), await T('#tmInfo'));
   await p.evaluate(() => { const s = document.getElementById('tmVer'); s.value = 't'; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(500);

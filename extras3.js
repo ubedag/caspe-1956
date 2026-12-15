@@ -536,7 +536,7 @@ $('satTur').onclick=async()=>{
     const acum={n:0,s:0}; satL=new SatLayer({pane:'bt3', bounds:BOUNDS, maxNativeZoom:15, maxZoom:20, col:'sentinel-2-l2a', items:r.items.map(i=>i.id), qs, acum, opacity:.85}).addTo(map);
     $('satLeg').innerHTML=leyenda('clara','turbia','Agua turbia: colores vivos (chartreuse, blanco, negro-azul) y señuelos con vibración (spinnerbait, chatterbait, crankbait), más cerca de la orilla. Agua clara: colores naturales, finesse y más hondo.');
     $('satInfo').innerHTML=`Sentinel-2 del <b>${fecha(new Date(r.dia))}</b> (${n0(r.nubes)} % de nubes en la escena). En rojo, el agua con más barro o algas; en azul, la más clara.`;
-    setTimeout(()=>{ if (acum.n>500){ const m=acum.s/acum.n; $('satInfo').innerHTML+= `<br>En lo que ves, el agua está <b>${m>60?'turbia':m>-40?'algo turbia':'clara'}</b>.`; } }, 6000);
+    setTimeout(()=>{ if (acum.n>500){ const m=acum.s/acum.n; $('satInfo').innerHTML+= `<br>En lo que ves, el agua está <b>${m>60?'turbia':m>-40?'algo turbia':'clara'}</b>.`; SS('Turbidez', m>60?'turbia':m>-40?'algo':'clara'); } }, 6000);
   }catch(e){ $('satInfo').textContent='No se pudo cargar el satélite: '+e.message; }
 };
 $('satTmp').onclick=async()=>{
