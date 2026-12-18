@@ -140,6 +140,29 @@ async function app(browser, emb, ruta, movil) {
   await p.waitForTimeout(5000);
   const c = await p.evaluate(() => { const c = catches[catches.length - 1]; return c && {color: c.color, tec: c.tec, est: c.est, ctx: c.ctx}; });
   ok(E, 'captura guarda color, técnica y condiciones', c && c.color && c.tec && c.ctx && c.ctx.agua != null && c.ctx.tramo, JSON.stringify(c));
+  // copia de seguridad: serializar → borrar → restaurar, sin tocar los datos reales al acabar
+  const bk = await p.evaluate(() => {
+    const B = window.btCopia; if (!B) return { err: 'no existe btCopia' };
+    // 1) una caché de tiempo NO debe entrar en la copia
+    const prevWx = localStorage.getItem('cxwx2'); localStorage.setItem('cxwx2', JSON.stringify({ x: 1 }));
+    const obj1 = JSON.parse(B.copiaTexto()); const excluyeCache = !('cxwx2' in obj1.datos);
+    if (prevWx === null) localStorage.removeItem('cxwx2'); else localStorage.setItem('cxwx2', prevWx);
+    // 2) incluye tus datos (si hay capturas guardadas, su clave está)
+    const hayCatches = Object.keys(JSON.parse(B.copiaTexto()).datos).some(k => k.endsWith('Catches'));
+    // 3) round-trip con una clave centinela propia: se borra y la copia la recupera
+    const K = '__bt_test_copia__'; const prev = localStorage.getItem(K);
+    localStorage.setItem(K, 'hola');
+    const snap = JSON.parse(B.copiaTexto());
+    const enCopia = snap.datos[K] === 'hola';
+    localStorage.removeItem(K);                       // simula pérdida de datos
+    const restaurados = B.aplicar(snap);
+    const recuperado = localStorage.getItem(K) === 'hola';
+    if (prev === null) localStorage.removeItem(K); else localStorage.setItem(K, prev);  // limpia el centinela
+    return { excluyeCache, hayCatches, enCopia, recuperado, restaurados };
+  });
+  ok(E, 'copia de seguridad: excluye las cachés de tiempo (wx)', bk && bk.excluyeCache, JSON.stringify(bk));
+  ok(E, 'copia de seguridad: guarda tus capturas', bk && bk.hayCatches);
+  ok(E, 'copia de seguridad: restaurar recupera los datos borrados', bk && bk.enCopia && bk.recuperado && bk.restaurados > 0, `restaurados ${bk && bk.restaurados}`);
   await p.evaluate(() => btDebug.renderStats()); await p.waitForTimeout(300);
   ok(E, 'estadísticas nuevas', /Técnica/.test(await T('.st3')));
   // + Pez rápido

@@ -30,9 +30,13 @@ function pinta(){
 
 function nombreArchivo(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); return `bass-tracking_copia_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.json`; }
 
+function copiaObj(){ const {datos, n} = recoge(); return {app:'bass-tracking', tipo:'copia', v:1, fecha:new Date().toISOString(), origen:location.host, claves:n, datos}; }
+function copiaTexto(){ return JSON.stringify(copiaObj()); }
+// aplica una copia (sin diálogos ni recarga); devuelve cuántos elementos restauró
+function aplicar(obj){ if (!obj || obj.tipo!=='copia' || !obj.datos || typeof obj.datos!=='object') throw new Error('No es una copia válida'); let ok=0; for (const k of Object.keys(obj.datos)){ try{ localStorage.setItem(k, obj.datos[k]); ok++; }catch(e){ if (window.btSinEspacio) window.btSinEspacio(k, obj.datos[k]); } } return ok; }
+
 async function exportar(){
-  const {datos, n} = recoge();
-  const obj = {app:'bass-tracking', tipo:'copia', v:1, fecha:new Date().toISOString(), origen:location.host, claves:n, datos};
+  const obj = copiaObj(); const n = obj.claves;
   const txt = JSON.stringify(obj);
   const nombre = nombreArchivo();
   const blob = new Blob([txt], {type:'application/json'});
@@ -59,7 +63,7 @@ function restaurar(file){
     if (!confirm(`Copia del ${cae.toLocaleDateString()} ${cae.toLocaleTimeString().slice(0,5)}\n`
       + `Contiene ${peces} peces y ${marcas} marcas (${claves.length} elementos en total).\n\n`
       + `Se SUSTITUIRÁN los datos de este dispositivo por los de la copia. Lo que tengas ahora sin guardar se perderá.\n\n¿Restaurar?`)) return;
-    let ok=0; for (const k of claves){ try{ localStorage.setItem(k, obj.datos[k]); ok++; }catch(e){ if (window.btSinEspacio) window.btSinEspacio(k, obj.datos[k]); } }
+    let ok; try{ ok = aplicar(obj); }catch(e){ alert('No se pudo restaurar: '+e.message); return; }
     alert(`Restaurados ${ok} elementos. La aplicación se va a recargar.`);
     location.reload();
   };
@@ -86,5 +90,5 @@ $('side').appendChild(sec);
 $('cpExp').onclick = ()=>{ exportar().catch(e=>alert('No se pudo crear la copia: '+e.message)); };
 $('cpImp').onchange = e=>{ const f=e.target.files[0]; if (f) restaurar(f); e.target.value=''; };
 try{ pinta(); }catch(e){}
-window.btCopia = {exportar, restaurar, resumen};
+window.btCopia = {exportar, restaurar, resumen, copiaTexto, aplicar, esCache};
 })();
