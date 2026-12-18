@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/rea-analizar.sh\"",
+            "timeout": 10,
+            "statusMessage": "Comprobando si toca ingeniería inversa (REA)…"
+          }
+        ]
+      }
+    ]
+  }
+}
