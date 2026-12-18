@@ -209,7 +209,7 @@ function pintaSitios(){
   for (const s of sc){ if (out.length>=8) break; if ((nT[s.tipo]||0)>=3) continue; if (out.some(o=>distM(o.ll,s.ll)<300)) continue; out.push(s); nT[s.tipo]=(nT[s.tipo]||0)+1; }
   SITIOS=out;
   $('hoy2').innerHTML = `<b>${EST.f}</b> · agua ≈ ${n1(TA.t)} °C · buscando ${n1(rango[0])}-${n1(rango[1])} m${H===null?' · <b>pon el % del embalse</b> para afinar la profundidad':''}. ${cebosHoy()}`;
-  const TQ = window.btTecnica; out.forEach(s=>{ s.tec = TQ ? TQ.para({tipo:s.tipo, prof: s.prof!=null ? s.prof : (H!==null ? profFondo(s.ll,H) : null)}, {fase:EST.f}) : null; });   // cómo pescar cada sitio (tecnica.js)
+  const TQ = window.btTecnica; out.forEach(s=>{ s.tec = TQ ? TQ.para({tipo:s.tipo, ll:s.ll, prof: s.prof!=null ? s.prof : (H!==null ? profFondo(s.ll,H) : null)}, {fase:EST.f}) : null; });   // cómo pescar cada sitio (tecnica.js)
   $('hoyList').innerHTML = out.map((s,i)=>`<div class="site" data-i="${i}"><span class="r">${i+1}</span><div>${s.ico} <b>${esc(s.nom)}</b>${s.why.length?' · '+s.why.join(' · '):''}${s.tec?`<br><span class="tec2">${s.tec.linea}</span>`:''}${s._d!=null?`<br><span class="hint">a ${fmtD(s._d)}</span>`:''}</div></div>`).join('') || '<div class="hint">No hay sitios que encajen.</div>';
   hoyLayer.clearLayers();
   out.forEach((s,i)=>L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div style="background:#00897b;color:#fff;border:2px solid #fff;border-radius:13px;width:26px;height:26px;line-height:22px;text-align:center;font:bold 13px system-ui;box-shadow:0 0 6px #000">⭐${i+1}</div>`,iconSize:[30,26],iconAnchor:[15,13]}),zIndexOffset:900})

@@ -101,6 +101,26 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'cada zona 🎯 dice cómo pescarla', tec.zon > 0 && tec.listaZ === tec.zon && /Cómo pescarlo/.test(tec.pop) && /Si no pica/.test(tec.pop), tec.pop.replace(/<[^>]+>/g, ''));
   ok(E, 'técnica para todas las épocas y sitios', !tec.mal.length, tec.mal.slice(0, 5).join(', ') || '9 épocas × 7 sitios × 3 profundidades');
   ok(E, 'criterio: en freza finesse lento en lo somero; en invierno lento y pesado en lo hondo', /Texas sin plomo|Wacky/.test(tec.fr) && /Jig de fútbol 21 g|Drop shot 14 g/.test(tec.inv), `freza: ${tec.fr} · invierno 10 m: ${tec.inv}`);
+  // la recomendación cambia con el tiempo, la época y el sitio (no es la misma para todos)
+  const var_ = await p.evaluate(() => {
+    const s = {tipo: 'veril', prof: 5, celda: {pend: 0.5, sol: 0.5, bat: 0.5}}, P = c => btTecnica.para(s, {fase: 'Otoño', t: 16, c});
+    const r = {
+      tras: P({v: 2, nub: 5, solAlt: 40, L: -0.9, tur: -0.8, dp6: 3, dp24: 5, noche: false}),
+      viento: P({v: 22, racha: 30, nub: 90, solAlt: 20, L: 0.9, tur: 0.8, dp6: -2, dp24: -4, noche: false}),
+      noche: P({v: 3, nub: 10, solAlt: -20, L: 1, noche: true, tur: 0.3}),
+      frio: P({v: 6, nub: 50, solAlt: 30, L: 0, dTaire: -6, tur: 0.3, noche: false})};
+    const fases = new Set(Object.keys(btTecnica.T).map(f => btTecnica.para({tipo: 'punta', prof: 3}, {fase: f, hoy: false}).principal));
+    const c0 = {v: 8, nub: 40, solAlt: 30, L: 0, tur: 0, noche: false};
+    const sitios = new Set([['veril', 10], ['cola', 1.5], ['casa', 4], ['loma', 8], ['vegetacion', 1]].map(([t, d]) => btTecnica.para({tipo: t, prof: d}, {fase: 'Otoño', t: 16, c: c0}).principal));
+    const o = {}; for (const k in r) o[k] = {p: r[k].principal, col: r[k].color, por: r[k].por.join(', '), det: /Por qué/.test(r[k].det)};
+    return {o, nCond: new Set(Object.values(r).map(x => x.principal)).size, nFases: fases.size, nSitios: sitios.size};
+  });
+  const vo = var_.o;
+  ok(E, 'técnica distinta según el tiempo (mismo sitio y época)', var_.nCond >= 3, Object.entries(vo).map(([k, x]) => k + ': ' + x.p).join(' · '));
+  ok(E, 'tras el frente: finesse; con viento, nubes y agua tomada: reacción', /Drop shot|Ned|Wacky|Texas sin plomo/.test(vo.tras.p) && /Lipless|Crankbait|Spinnerbait|Chatterbait/.test(vo.viento.p) && /chartreuse|blanco/.test(vo.viento.col) && !/chartreuse/.test(vo.tras.col), `${vo.tras.p} (${vo.tras.col}) · ${vo.viento.p} (${vo.viento.col})`);
+  ok(E, 'de noche y con bajón de frío: lento, nada de superficie', !/Superficie|Lipless|Jerkbait/.test(vo.noche.p) && /negro/.test(vo.noche.col) && !/Superficie|Lipless|Spinner/.test(vo.frio.p), `noche: ${vo.noche.p} · frío: ${vo.frio.p}`);
+  ok(E, 'explica por qué recomienda cada técnica', Object.values(vo).every(x => x.det && x.por), vo.viento.por);
+  ok(E, 'técnica distinta según la época y el tipo de sitio', var_.nFases >= 6 && var_.nSitios >= 4, `${var_.nFases} técnicas en 9 épocas · ${var_.nSitios} en 5 sitios`);
   await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = '3'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
   ok(E, 'capa de zonas en el mapa', await esp(() => /mediados de abril/.test(document.getElementById('tmInfo').innerText) && document.querySelectorAll('#tmList .site').length > 0), await T('#tmInfo'));
   await p.evaluate(() => { const s = document.getElementById('tmVer'); s.value = 't'; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(500);

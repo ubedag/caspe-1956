@@ -194,7 +194,7 @@ function color(v){ const t=clamp((v+2.5)/5,0,1)*4, i=Math.min(3,Math.floor(t)), 
 let ov=null, ovURL=null; const zLayer=L.layerGroup();
 function quita(){ if (ov){ map.removeLayer(ov); ov=null; } if (ovURL){ URL.revokeObjectURL(ovURL); ovURL=null; } map.removeLayer(zLayer); $('tmLeg').innerHTML=''; }
 // cómo pescar la zona (tecnica.js): con la luz, el viento y la presión de ahora solo si es la de hoy
-function tecZona(R,z){ const TQ=window.btTecnica; if (!TQ) return null; return TQ.para({tipo:TQ.tipoZona(z), prof:z.d}, {fase:R.EST.f, hoy:!!R.hoy}); }
+function tecZona(R,z){ const TQ=window.btTecnica; if (!TQ) return null; return TQ.para({tipo:TQ.tipoZona(z), prof:z.d, celda:{d:z.d, dT:z.dT, sol:z.sol, abrigo:z.abrigo, bat:z.bat, afl:z.afl, pend:z.pend}}, {fase:R.EST.f, hoy:!!R.hoy, t:R.t+z.dT}); }
 function zonaTxt(R,z){
   const out=[`${n1(z.d)} m de fondo`];
   if (Math.abs(z.dT)>=0.4) out.push(`agua ${sg(z.dT)} °C ${z.dT>0?'más caliente':'más fresca'} que el centro`);
@@ -293,6 +293,8 @@ window.btTermo = {
     const p = pref*clamp(dTb/1.2,-1.2,1.2) + (q.zona?0.8:0);
     const txt = (Math.abs(dTb)>=0.7 && pref*dTb>0) ? `agua ${sg(q.dT)} °C` : (q.zona?'zona buena para la época':'');
     return {p, txt, dT:q.dT}; },
+  celda(ll){ const R=HOY, q=enPunto(R, ll[0], ll[1]); if (!q) return null; const i=q.i, v=a=>a&&!isNaN(a[i])?a[i]:null;   // variables del sitio para tecnica.js
+    return {d:v(R.dep), dT:q.dT, sol:v(R.sol), abrigo:v(R.abrigo), bat:v(R.bat), afl:v(R.afl), pend:v(R.pend)}; },
   get HOY(){ return HOY; }, get ULT(){ return ULT; }, calcula, actualiza, FASES
 };
 if (typeof showSel==='function'){ const _ss=showSel; showSel=function(ll){ _ss(ll); const inf=$('selInfo'); if (!inf || !HOY) return;
