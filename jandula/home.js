@@ -1,0 +1,118 @@
+/* Bass Tracking · Home «¿Dónde pescar hoy?» — pantalla de inicio que resume lo esencial:
+   condiciones (agua, época, nivel, viento), mejor profundidad y las mejores zonas de hoy con
+   su técnica, señuelo, color y el porqué, con un botón «Ir» a cada una.
+   Es una CAPA OPCIONAL y reversible: con el interruptor «no abrir al empezar» la app arranca
+   directa al mapa, exactamente como antes. Se puede reabrir con el botón 🎣 de arriba. */
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const E = s => esc(String(s));
+const n1 = v => v==null||isNaN(v) ? '—' : (Math.round(v*10)/10).toFixed(1).replace('.',',');
+const n0 = v => v==null||isNaN(v) ? '—' : String(Math.round(v));
+const OFF = () => store.get(STKEY+'HomeOff', false);
+const DIR8 = d => ['N','NE','E','SE','S','SO','O','NO'][Math.round(((d||0)%360)/45)%8];
+
+// ---------- estilos ----------
+const css = document.createElement('style');
+css.textContent = `#btHome{position:fixed;inset:0;z-index:1200;background:var(--bg,#061018);color:var(--fg,#e8f0f4);
+  overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:max(14px,env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}
+#btHome.on{display:block}
+#btHome .hWrap{max-width:560px;margin:0 auto}
+#btHome h1{font-size:22px;margin:4px 0 2px;display:flex;align-items:center;gap:8px}
+#btHome .hSub{color:var(--muted,#9fb2bd);font-size:13px;margin-bottom:12px}
+#btHome .hCond{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#btHome .hChip{background:var(--panel,#0e2030);border:1px solid var(--border,#1d3545);border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.25;flex:1 1 auto;min-width:46%}
+#btHome .hChip b{font-size:15px}
+#btHome .hH2{font-size:14px;color:var(--muted,#9fb2bd);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+#btHome .hZona{background:var(--panel,#0e2030);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px;margin-bottom:10px}
+#btHome .hZtit{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:5px}
+#btHome .hBadge{background:#1b5e20;color:#fff;border:2px solid #b9f6ca;border-radius:13px;min-width:30px;height:26px;line-height:22px;text-align:center;font:bold 13px system-ui;flex:none}
+#btHome .hTec{font-size:14px;line-height:1.4;margin:4px 0}
+#btHome .hPor{color:var(--muted,#9fb2bd);font-size:12px;line-height:1.35}
+#btHome .hGo{margin-top:8px;width:100%;padding:11px;font-size:15px;border-radius:10px;background:#1a73e8;color:#fff;border:none;font-weight:600}
+#btHome .hBtns{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg,#061018) 22%);padding-top:14px;margin-top:6px}
+#btHome .hMapa{width:100%;padding:14px;font-size:16px;border-radius:12px;background:#0f9d58;color:#fff;border:none;font-weight:700}
+#btHome .hAlt{display:block;width:100%;background:none;border:none;color:var(--muted,#9fb2bd);font-size:13px;margin-top:10px;padding:6px;text-decoration:underline}
+#btHome .hLoad{color:var(--muted,#9fb2bd);font-size:14px;padding:10px 0}
+#btHomeBtn{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:620;
+  background:rgba(10,20,32,.92);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:16px;height:32px;padding:0 13px;font:600 13px system-ui;box-shadow:0 1px 6px #0007}`;
+document.head.appendChild(css);
+
+// ---------- overlay ----------
+const ov = document.createElement('div'); ov.id='btHome'; ov.innerHTML='<div class="hWrap"></div>'; document.body.appendChild(ov);
+const wrap = ov.querySelector('.hWrap');
+const btn = document.createElement('button'); btn.id='btHomeBtn'; btn.type='button'; btn.textContent='🎣 Hoy'; document.body.appendChild(btn);
+btn.onclick = abrir;
+try{ L.DomEvent.disableClickPropagation(btn); }catch(e){}
+
+function cerrar(){ ov.classList.remove('on'); }
+function abrir(){ try{ render(); }catch(e){ wrap.innerHTML='<p class="hLoad">No se pudo montar la pantalla de hoy. Abre el mapa.</p>'+botones(); } ov.classList.add('on'); ov.scrollTop=0; }
+
+function condiciones(){
+  const D=window.btDebug2||{}, wx=store.get(STKEY+'wx2',null);
+  let TA=null, EST=null, W=null;
+  try{ TA = D.tempAgua && D.tempAgua(wx); }catch(e){}
+  try{ EST = TA && D.estacion && D.estacion(TA.t, TA.tend); }catch(e){}
+  try{ W = D.vientoAhora && D.vientoAhora(wx); }catch(e){}
+  const chips=[];
+  if (TA) chips.push(`<div class="hChip">💧 Agua<br><b>${n1(TA.t)} °C</b> ${TA.tend>0.3?'↗':TA.tend<-0.3?'↘':'→'}${TA.medida?'':' (est.)'}</div>`);
+  if (EST) chips.push(`<div class="hChip">🗓 Época<br><b>${E(EST.f)}</b></div>`);
+  if (typeof H!=='undefined' && H!=null) chips.push(`<div class="hChip">📏 Nivel<br><b>cota ${n1(H)} m</b></div>`);
+  else { const p=store.get(STKEY+'Pct',null); chips.push(`<div class="hChip">📏 Nivel<br><b>${p!=null?n0(p)+' %':'ponlo en 💧'}</b></div>`); }
+  if (W) chips.push(`<div class="hChip">💨 Viento<br><b>${n0(W.v)} km/h</b> del ${DIR8(W.dir)}${W.nub!=null?` · ${n0(W.nub)}% nubes`:''}</div>`);
+  const prof = EST ? `<div class="hChip" style="flex-basis:100%">🎯 Busca hoy a <b>${EST.d[0]}–${EST.d[1]} m</b></div>` : '';
+  return {TA, EST, html:`<div class="hCond">${chips.join('')}${prof}</div>`};
+}
+
+function tecZonaHome(R,z){
+  const TQ=window.btTecnica; if (!TQ) return null;
+  try{ return TQ.para({tipo:TQ.tipoZona(z), prof:z.d, celda:{d:z.d,dT:z.dT,sol:z.sol,abrigo:z.abrigo,bat:z.bat,afl:z.afl,pend:z.pend}}, {fase:R.EST.f, hoy:true, t:R.t+z.dT}); }catch(e){ return null; }
+}
+function zonaCard(R,z,n){
+  const t=tecZonaHome(R,z);
+  const linea = t ? t.linea : '';
+  const por = t && t.por && t.por.length ? `<div class="hPor">Por qué: ${E(t.por.join(', '))}</div>` : '';
+  const agua = `${n1(R.t+z.dT)} °C`;
+  return `<div class="hZona"><div class="hZtit"><span class="hBadge">🎯${n+1}</span><span>${n1(z.d)} m · agua ${agua}</span></div>`
+    + (linea?`<div class="hTec">${linea}</div>`:'<div class="hTec">Abre 🎯 en el mapa para ver la técnica.</div>')
+    + por
+    + `<button class="hGo" onclick="btHome.ir(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},${n+1})">🧭 Llévame a la zona ${n+1}</button></div>`;
+}
+
+function botones(){
+  const alt = OFF()
+    ? `<button class="hAlt" onclick="btHome.auto(true)">Abrir esta pantalla al empezar</button>`
+    : `<button class="hAlt" onclick="btHome.auto(false)">No abrir esto al empezar (ir directo al mapa, como antes)</button>`;
+  return `<div class="hBtns"><button class="hMapa" onclick="btHome.cerrar()">🗺 Ver el mapa</button>${alt}</div>`;
+}
+
+function render(){
+  const emb = STKEY==='jd' ? 'Jándula' : 'Caspe · Mequinenza';
+  const hoy = new Date().toLocaleDateString('es-ES',{weekday:'long', day:'numeric', month:'long'});
+  const c = condiciones();
+  wrap.innerHTML = `<h1>🎣 ¿Dónde pescar hoy?</h1><div class="hSub">${E(emb)} · ${E(hoy)}</div>${c.html}`
+    + `<div class="hH2">Mejores zonas ahora</div><div id="hZonas"><p class="hLoad">Calculando las zonas de hoy…</p></div>`
+    + botones();
+  pintaZonas();
+}
+
+async function pintaZonas(){
+  const cont = $('hZonas'); if (!cont) return;
+  const T=window.btTermo; if (!T){ cont.innerHTML='<p class="hLoad">Abre 🎯 «Sitios de pesca» en el mapa para ver las zonas.</p>'; return; }
+  try{
+    let R = T.HOY;
+    if (!R || !R.zonas || !R.zonas.length){ if (T.actualiza) await Promise.resolve(T.actualiza()); R = T.HOY; }
+    if (!R || !R.zonas || !R.zonas.length){ cont.innerHTML='<p class="hLoad">Aún no hay zonas (falta el nivel del embalse o el mapa del fondo). Ponlo en 💧 y vuelve a abrir.</p>'; return; }
+    cont.innerHTML = R.zonas.slice(0,3).map((z,i)=>zonaCard(R,z,i)).join('');
+  }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular las zonas ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
+}
+
+window.btHome = {
+  abrir, cerrar,
+  ir(lat,lon,n){ cerrar(); try{ if (window.goTo) goTo(lat,lon,'Zona '+n); else map.setView([lat,lon],16); }catch(e){} },
+  auto(on){ store.set(STKEY+'HomeOff', !on); try{ toast && toast(on?'La pantalla de hoy se abrirá al empezar.':'Hecho: la app abrirá directa al mapa. Toca 🎣 arriba para ver «Hoy» cuando quieras.', 6000); }catch(e){} render(); }
+};
+
+// ---------- auto-apertura ----------
+if (!OFF()){ setTimeout(()=>{ try{ abrir(); }catch(e){} }, 600); }
+})();

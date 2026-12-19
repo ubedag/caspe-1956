@@ -34,6 +34,7 @@ async function app(browser, emb, ruta, movil) {
   const ctx = await browser.newContext(movil ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 1, isMobile: true, hasTouch: true, timezoneId: 'Europe/Madrid', acceptDownloads: true}
                                             : {viewport: {width: 1300, height: 900}, timezoneId: 'Europe/Madrid', acceptDownloads: true});
   const p = await ctx.newPage(), errs = [];
+  await p.addInitScript(() => { try { localStorage.setItem('cxHomeOff', 'true'); localStorage.setItem('jdHomeOff', 'true'); } catch (e) {} });   // que la Home no se auto-abra y tape los clics de la auditoría
   p.on('dialog', d => d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined));   // preguntas de la app (fecha del registro, confirmaciones): se aceptan
   p.on('pageerror', e => errs.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim()));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|Blocked call to navigator.vibrate/.test(m.text())) errs.push('consola: ' + m.text()); });
@@ -175,6 +176,20 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'copia de seguridad: guarda tus capturas', bk && bk.hayCatches);
   ok(E, 'copia de seguridad: restaurar recupera los datos borrados', bk && bk.enCopia && bk.recuperado && bk.restaurados > 0, `restaurados ${bk && bk.restaurados}`);
   ok(E, 'copia de seguridad: incluye y restaura las fotos y las sondas (IndexedDB)', bk && bk.fotoEnCopia && bk.sondaEnCopia && bk.fotoRecuperada && bk.sondaRecuperada, JSON.stringify(bk));
+  // Home «¿dónde pescar hoy?»: abre, muestra condiciones, y el interruptor para volver a la versión anterior
+  const home = await p.evaluate(async () => {
+    const H = window.btHome; if (!H) return { err: 'no existe btHome' };
+    H.abrir(); await new Promise(r => setTimeout(r, 2500));
+    const ov = document.getElementById('btHome');
+    const o = { abierta: ov.classList.contains('on'), chips: document.querySelectorAll('#btHome .hChip').length, reabrir: !!document.getElementById('btHomeBtn') };
+    H.auto(false); o.off = localStorage.getItem(STKEY + 'HomeOff') === 'true';   // «no abrir al empezar» = como la versión anterior
+    H.auto(true);  o.on = localStorage.getItem(STKEY + 'HomeOff') !== 'true';
+    H.cerrar();    o.cerrada = !ov.classList.contains('on');
+    localStorage.setItem(STKEY + 'HomeOff', 'true');   // dejar desactivada para el resto de la auditoría
+    return o;
+  });
+  ok(E, 'Home «hoy» abre con condiciones y botón para reabrir', home && home.abierta && home.chips >= 2 && home.reabrir, JSON.stringify(home));
+  ok(E, 'Home reversible: interruptor «no abrir al empezar» y cerrar', home && home.off && home.on && home.cerrada, JSON.stringify(home));
   await p.evaluate(() => btDebug.renderStats()); await p.waitForTimeout(300);
   ok(E, 'estadísticas nuevas', /Técnica/.test(await T('.st3')));
   // + Pez rápido
@@ -232,6 +247,7 @@ async function sinConexion(emb, ruta, puerto) {
   const errs = [], fallidas = new Set();
   try {
     const p = await ctx.newPage();
+    await p.addInitScript(() => { try { localStorage.setItem('cxHomeOff', 'true'); localStorage.setItem('jdHomeOff', 'true'); } catch (e) {} });
     p.on('pageerror', e => errs.push(e.message));
     // 1. con conexión: abrir, que se instale el service worker, y «Descargar todo»
     await p.goto(base + ruta); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(4000);
