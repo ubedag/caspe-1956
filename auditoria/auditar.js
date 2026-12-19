@@ -141,28 +141,40 @@ async function app(browser, emb, ruta, movil) {
   const c = await p.evaluate(() => { const c = catches[catches.length - 1]; return c && {color: c.color, tec: c.tec, est: c.est, ctx: c.ctx}; });
   ok(E, 'captura guarda color, técnica y condiciones', c && c.color && c.tec && c.ctx && c.ctx.agua != null && c.ctx.tramo, JSON.stringify(c));
   // copia de seguridad: serializar → borrar → restaurar, sin tocar los datos reales al acabar
-  const bk = await p.evaluate(() => {
+  const bk = await p.evaluate(async () => {
     const B = window.btCopia; if (!B) return { err: 'no existe btCopia' };
+    const idbPut = (db, st, key, val) => new Promise((ok, ko) => { const r = indexedDB.open(db, 1); r.onupgradeneeded = e => { const d = e.target.result; if (!d.objectStoreNames.contains(st)) d.createObjectStore(st); }; r.onsuccess = () => { const d = r.result, t = d.transaction(st, 'readwrite'); t.objectStore(st).put(val, key); t.oncomplete = () => { d.close(); ok(); }; t.onerror = () => ko(t.error); }; r.onerror = () => ko(r.error); });
+    const idbGet = (db, st, key) => new Promise(ok => { const r = indexedDB.open(db, 1); r.onupgradeneeded = e => { const d = e.target.result; if (!d.objectStoreNames.contains(st)) d.createObjectStore(st); }; r.onsuccess = () => { const d = r.result, q = d.transaction(st).objectStore(st).get(key); q.onsuccess = () => { d.close(); ok(q.result); }; q.onerror = () => { d.close(); ok(null); }; }; r.onerror = () => ok(null); });
+    const idbDel = (db, st, key) => new Promise(ok => { const r = indexedDB.open(db, 1); r.onsuccess = () => { const d = r.result, t = d.transaction(st, 'readwrite'); t.objectStore(st).delete(key); t.oncomplete = () => { d.close(); ok(); }; t.onerror = () => { d.close(); ok(); }; }; r.onerror = () => ok(); });
     // 1) una caché de tiempo NO debe entrar en la copia
     const prevWx = localStorage.getItem('cxwx2'); localStorage.setItem('cxwx2', JSON.stringify({ x: 1 }));
-    const obj1 = JSON.parse(B.copiaTexto()); const excluyeCache = !('cxwx2' in obj1.datos);
+    const excluyeCache = !('cxwx2' in (await B.copiaObj()).datos);
     if (prevWx === null) localStorage.removeItem('cxwx2'); else localStorage.setItem('cxwx2', prevWx);
     // 2) incluye tus datos (si hay capturas guardadas, su clave está)
-    const hayCatches = Object.keys(JSON.parse(B.copiaTexto()).datos).some(k => k.endsWith('Catches'));
-    // 3) round-trip con una clave centinela propia: se borra y la copia la recupera
-    const K = '__bt_test_copia__'; const prev = localStorage.getItem(K);
-    localStorage.setItem(K, 'hola');
-    const snap = JSON.parse(B.copiaTexto());
+    const hayCatches = Object.keys((await B.copiaObj()).datos).some(k => k.endsWith('Catches'));
+    // 3) round-trip de texto con una clave centinela propia
+    const K = '__bt_test_copia__', prev = localStorage.getItem(K); localStorage.setItem(K, 'hola');
+    // 4) round-trip de foto (bt-fotos) y sonda (bt-sondas) en IndexedDB
+    const FK = '__bt_test_foto__', SK = '__bt_test_sonda__';
+    await idbPut('bt-fotos', 'f', FK, new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/jpeg' }));
+    await idbPut('bt-sondas', 's', SK, { prueba: 123 });
+    const snap = JSON.parse(await B.copiaTexto());
     const enCopia = snap.datos[K] === 'hola';
-    localStorage.removeItem(K);                       // simula pérdida de datos
-    const restaurados = B.aplicar(snap);
+    const fotoEnCopia = !!(snap.idb && snap.idb['bt-fotos'] && snap.idb['bt-fotos'][FK] && snap.idb['bt-fotos'][FK].b);
+    const sondaEnCopia = !!(snap.idb && snap.idb['bt-sondas'] && snap.idb['bt-sondas'][SK]);
+    localStorage.removeItem(K); await idbDel('bt-fotos', 'f', FK); await idbDel('bt-sondas', 's', SK);  // simula pérdida
+    const restaurados = await B.aplicar(snap);
     const recuperado = localStorage.getItem(K) === 'hola';
-    if (prev === null) localStorage.removeItem(K); else localStorage.setItem(K, prev);  // limpia el centinela
-    return { excluyeCache, hayCatches, enCopia, recuperado, restaurados };
+    const f2 = await idbGet('bt-fotos', 'f', FK), s2 = await idbGet('bt-sondas', 's', SK);
+    const fotoRecuperada = f2 instanceof Blob && f2.size === 5, sondaRecuperada = !!(s2 && s2.prueba === 123);
+    if (prev === null) localStorage.removeItem(K); else localStorage.setItem(K, prev);  // limpia
+    await idbDel('bt-fotos', 'f', FK); await idbDel('bt-sondas', 's', SK);
+    return { excluyeCache, hayCatches, enCopia, recuperado, restaurados, fotoEnCopia, sondaEnCopia, fotoRecuperada, sondaRecuperada };
   });
   ok(E, 'copia de seguridad: excluye las cachés de tiempo (wx)', bk && bk.excluyeCache, JSON.stringify(bk));
   ok(E, 'copia de seguridad: guarda tus capturas', bk && bk.hayCatches);
   ok(E, 'copia de seguridad: restaurar recupera los datos borrados', bk && bk.enCopia && bk.recuperado && bk.restaurados > 0, `restaurados ${bk && bk.restaurados}`);
+  ok(E, 'copia de seguridad: incluye y restaura las fotos y las sondas (IndexedDB)', bk && bk.fotoEnCopia && bk.sondaEnCopia && bk.fotoRecuperada && bk.sondaRecuperada, JSON.stringify(bk));
   await p.evaluate(() => btDebug.renderStats()); await p.waitForTimeout(300);
   ok(E, 'estadísticas nuevas', /Técnica/.test(await T('.st3')));
   // + Pez rápido
