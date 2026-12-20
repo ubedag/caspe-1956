@@ -5,9 +5,11 @@
      si el viento entra (orilla batida) o sale (afloramiento de agua fría);
    · el tiempo: viento y rachas, nubes, hora y altura del sol, niebla, lluvia ahora y de los últimos días,
      presión (frente que llega o que acaba de pasar), bajón de temperatura del aire, luna;
-   · el embalse: nivel subiendo o bajando, turbidez (satélite) y el pez pasto de cada embalse;
+   · el embalse: nivel subiendo o bajando, turbidez (satélite) y el PEZ PASTO de cada embalse
+     (Caspe/Mequinenza = alburno pelágico; Jándula = cangrejo rojo y pez sol, agua clara);
    · lo que te ha funcionado a ti (tus capturas).
-   Parte del criterio del experto (tabla época × sitio) y las condiciones lo ajustan.
+   Parte del criterio de un panel de expertos (tabla época × sitio, afinada por escuela japonesa de finesse,
+   pro de torneo americano, especialista ibérico de embalse y limnología/meteorología) y las condiciones lo ajustan.
    Lo usan «Dónde pescar hoy» (extras2) y las zonas por temperatura (extras4): window.btTecnica.para(sitio, opciones). */
 (function(){
 'use strict';
@@ -24,48 +26,67 @@ const n0 = v => String(Math.round(v)), n1 = v => (Math.round(v*10)/10).toFixed(1
 //   vel: 1 lento · 2 medio · 3 rápido   capa: fondo / media / sup
 //   p: profundidad donde mejor trabaja (m)   tq: temperatura del agua en la que rinde (°C)
 //   vto: le va el viento (+) o la calma (−)   luz: le va la poca luz (+) o el sol (−)   tur: agua turbia (+) o clara (−)
-//   fin: finesse (para peces apáticos)   sit: sitios donde encaja
+//   fin: finesse (para peces apáticos)   forr: pez pasto que imita (alburno/cangrejo/mixto)   sit: sitios donde encaja
 // ---------------------------------------------------------------------------------------------------
 const C = {
-  futbol:  {t:'Jig de fútbol', s:'jig de fútbol con trailer de cangrejo', r:'arrástralo por el fondo, con paradas; la picada es un peso', vel:1, capa:'fondo', p:[5,20], tq:[4,14], vto:0, luz:0, tur:0.2, sit:{veril:1, loma:1, punta:0.6}},
-  drop:    {t:'Drop shot', s:'drop shot con vinilo fino de 3" (gusano o pececillo)', r:'en vertical sobre el pez que marque la sonda; agita la puntera sin mover el plomo', vel:1, capa:'fondo', p:[4,20], tq:[4,30], vto:-0.6, luz:-0.3, tur:-0.6, fin:1, sit:{veril:1, loma:1, otro:0.7, casa:0.5}},
-  blade:   {t:'Blade bait', s:'blade bait o cuchara de jigging', r:'tirones cortos de 30-40 cm desde el fondo y déjalo caer con el hilo tenso', vel:2, capa:'fondo', p:[4,15], tq:[4,13], vto:0.2, luz:0, tur:0.4, sit:{veril:0.8, loma:0.8, punta:0.6, otro:0.6}},
-  jerk:    {t:'Jerkbait suspending', s:'jerkbait suspending de 10-11 cm', r:'dos tirones secos y paradas', vel:2, capa:'media', p:[1,5], tq:[6,17], vto:0.5, luz:0.2, tur:-0.8, sit:{punta:1, veril:0.7, cola:0.5, casa:0.4}},
-  ned:     {t:'Ned rig', s:'ned rig con vinilo de 2,5-3"', r:'arrástralo y déjalo quieto; pequeños saltos sobre el fondo', vel:1, capa:'fondo', p:[1,8], tq:[6,30], vto:-0.3, luz:-0.3, tur:-0.3, fin:1, sit:{loma:0.8, punta:0.6, casa:0.5, veril:0.4}},
-  jig:     {t:'Jig', s:'jig de faldilla con trailer de cangrejo', r:'pegado a la estructura: déjalo caer, sacude y arrástralo poco a poco', vel:1, capa:'fondo', p:[1,10], tq:[6,28], vto:0, luz:-0.2, tur:0.4, sit:{casa:1, vegetacion:1, veril:0.6, punta:0.5}},
-  texas:   {t:'Texas', s:'texas con criatura o cangrejo de vinilo', r:'déjalo caer junto a la piedra o la pared y sube la caña en saltos cortos', vel:1, capa:'fondo', p:[0.5,8], tq:[8,30], vto:0, luz:-0.2, tur:0.2, sit:{casa:1, vegetacion:1, punta:0.5, cola:0.5}},
-  texasL:  {t:'Texas sin plomo', s:'texas sin plomo o con plomo de 1,8 g, vinilo de criatura', r:'lánzalo pasado el sitio y tráelo hasta él; deja que caiga despacio', vel:1, capa:'media', p:[0,3], tq:[14,26], vto:-0.6, luz:-0.3, tur:-0.2, fin:1, sit:{cola:1, vegetacion:0.8, casa:0.7}},
-  wacky:   {t:'Wacky / neko', s:'senko de 5" en wacky o neko', r:'caída lenta junto a la estructura; recoge el hilo flojo y deja que planee', vel:1, capa:'media', p:[0.5,6], tq:[14,30], vto:-0.5, luz:-0.3, tur:-0.4, fin:1, sit:{casa:0.7, vegetacion:0.7, punta:0.5, cola:0.5}},
-  crankM:  {t:'Crankbait', s:'crankbait de paleta media', r:'que toque piedra y rebote; al chocar, una parada de un segundo', vel:2, capa:'media', p:[1.5,4.5], tq:[10,26], vto:0.7, luz:0.4, tur:0.6, sit:{punta:1, veril:0.7, casa:0.4}},
-  crankP:  {t:'Crankbait profundo', s:'crankbait de paleta larga', r:'lánzalo largo y tráelo rozando el veril de lo somero a lo hondo', vel:2, capa:'fondo', p:[4,8], tq:[14,28], vto:0.4, luz:0.2, tur:0.4, sit:{veril:1, loma:1, punta:0.7}},
-  lipless: {t:'Lipless', s:'lipless (vibración sin paleta)', r:'déjalo tocar fondo y arráncalo con un tirón; recoge a media agua', vel:3, capa:'media', p:[0.5,6], tq:[8,24], vto:0.6, luz:0.3, tur:0.7, sit:{cola:1, vegetacion:0.8, punta:0.6}},
-  spinner: {t:'Spinnerbait', s:'spinnerbait de doble cucharilla', r:'recogida constante pasando junto a la estructura', vel:2, capa:'media', p:[0,4], tq:[12,28], vto:1, luz:0.8, tur:1, sit:{cola:1, vegetacion:1, casa:0.6}},
-  chatter: {t:'Chatterbait', s:'chatterbait con trailer de pececillo', r:'recogida media con algún tirón; que roce el matorral o la piedra', vel:2, capa:'media', p:[0,4], tq:[12,28], vto:0.8, luz:0.6, tur:0.9, sit:{vegetacion:1, cola:0.8, casa:0.7}},
-  swim:    {t:'Swimbait', s:'swimbait de 10-13 cm (cabeza plomada o articulado)', r:'recogida lenta y constante a media agua, por donde se vea pasto', vel:2, capa:'media', p:[1,6], tq:[13,26], vto:0.3, luz:0.5, tur:-0.2, sit:{punta:0.8, otro:0.8, veril:0.5}},
-  sup:     {t:'Superficie', s:'stickbait (paseante) o popper', r:'walking the dog con paradas; si sale y falla, insiste', vel:2, capa:'sup', p:[0,4], tq:[16,30], vto:-0.7, luz:1.5, tur:-0.2, sit:{punta:1, cola:0.8, casa:0.6, vegetacion:0.5}},
-  rana:    {t:'Rana', s:'rana hueca', r:'sobre el matorral; espera a que hunda la rana antes de clavar', vel:1, capa:'sup', p:[0,2], tq:[20,32], vto:-0.6, luz:1, tur:0, sit:{vegetacion:1.5}},
-  carolina:{t:'Carolina', s:'carolina con lagarto o gusano de 6"', r:'arrástralo despacio por el veril y las lomas; nota el plomo pasar de duro a blando', vel:1, capa:'fondo', p:[3,10], tq:[12,30], vto:0.2, luz:-0.2, tur:0.1, sit:{loma:1, veril:0.7}},
-  under:   {t:'Underspin', s:'cabeza underspin con pececillo de vinilo', r:'cuenta hasta la profundidad del pez y recoge lento y constante', vel:2, capa:'media', p:[3,10], tq:[8,24], vto:0.2, luz:0, tur:-0.2, sit:{otro:1, veril:0.6, punta:0.5}},
+  futbol:  {t:'Jig de fútbol', s:'jig de fútbol con trailer de cangrejo', r:'arrástralo por el fondo, con paradas; la picada es un peso', vel:1, capa:'fondo', p:[5,20], tq:[4,30], vto:0, luz:0, tur:0.2, forr:'cangrejo', sit:{veril:1, loma:1, punta:0.6}},
+  drop:    {t:'Drop shot', s:'drop shot con vinilo fino de 3" (gusano o pececillo)', r:'en vertical sobre el pez que marque la sonda; agita la puntera sin mover el plomo', vel:1, capa:'fondo', p:[4,20], tq:[4,30], vto:-0.6, luz:-0.3, tur:-0.6, fin:1, forr:'mixto', sit:{veril:1, loma:1, otro:0.7, casa:0.5}},
+  blade:   {t:'Blade bait', s:'blade bait o cuchara de jigging', r:'tirones cortos de 30-40 cm desde el fondo y déjalo caer con el hilo tenso', vel:2, capa:'fondo', p:[4,15], tq:[4,13], vto:0.2, luz:0, tur:0.4, forr:'mixto', sit:{veril:0.8, loma:0.8, punta:0.6, otro:0.6}},
+  jerk:    {t:'Jerkbait suspending', s:'jerkbait suspending de 10-11 cm', r:'dos tirones secos y paradas', vel:2, capa:'media', p:[1,5], tq:[6,17], vto:0.5, luz:0.2, tur:-0.8, forr:'alburno', sit:{punta:1, veril:0.7, cola:0.5, casa:0.4}},
+  ned:     {t:'Ned rig', s:'ned rig con vinilo de 2,5-3"', r:'arrástralo y déjalo quieto; pequeños saltos sobre el fondo', vel:1, capa:'fondo', p:[1,8], tq:[6,30], vto:-0.3, luz:-0.3, tur:-0.3, fin:1, forr:'mixto', sit:{loma:0.8, punta:0.6, casa:0.5, veril:0.4}},
+  jig:     {t:'Jig', s:'jig de faldilla con trailer de cangrejo', r:'pegado a la estructura: déjalo caer, sacude y arrástralo poco a poco', vel:1, capa:'fondo', p:[1,10], tq:[6,28], vto:0, luz:-0.2, tur:0.4, forr:'cangrejo', sit:{casa:1, vegetacion:1, veril:0.6, punta:0.5}},
+  texas:   {t:'Texas', s:'texas con criatura o cangrejo de vinilo', r:'déjalo caer junto a la piedra o la pared y sube la caña en saltos cortos', vel:1, capa:'fondo', p:[0.5,8], tq:[8,30], vto:0, luz:-0.2, tur:0.2, forr:'cangrejo', sit:{casa:1, vegetacion:1, punta:0.5, cola:0.5}},
+  texasL:  {t:'Texas sin plomo', s:'texas sin plomo o con plomo de 1,8 g, vinilo de criatura', r:'lánzalo pasado el sitio y tráelo hasta él; deja que caiga despacio', vel:1, capa:'media', p:[0,3], tq:[14,26], vto:-0.6, luz:-0.3, tur:-0.2, fin:1, forr:'mixto', sit:{cola:1, vegetacion:0.8, casa:0.7}},
+  wacky:   {t:'Wacky / neko', s:'senko de 5" en wacky o neko', r:'caída lenta junto a la estructura; recoge el hilo flojo y deja que planee', vel:1, capa:'media', p:[0.5,6], tq:[14,30], vto:-0.5, luz:-0.3, tur:-0.4, fin:1, forr:'mixto', sit:{casa:0.7, vegetacion:0.7, punta:0.5, cola:0.5}},
+  crankM:  {t:'Crankbait', s:'crankbait de paleta media', r:'que toque piedra y rebote; al chocar, una parada de un segundo', vel:2, capa:'media', p:[1.5,4.5], tq:[10,26], vto:0.7, luz:0.4, tur:0.6, forr:'mixto', sit:{punta:1, veril:0.7, casa:0.4}},
+  crankP:  {t:'Crankbait profundo', s:'crankbait de paleta larga', r:'lánzalo largo y tráelo rozando el veril de lo somero a lo hondo', vel:2, capa:'fondo', p:[4,8], tq:[14,28], vto:0.4, luz:0.2, tur:0.4, forr:'alburno', sit:{veril:1, loma:1, punta:0.7}},
+  lipless: {t:'Lipless', s:'lipless (vibración sin paleta)', r:'déjalo tocar fondo y arráncalo con un tirón; recoge a media agua', vel:3, capa:'media', p:[0.5,6], tq:[8,24], vto:0.6, luz:0.3, tur:0.7, forr:'mixto', sit:{cola:1, vegetacion:0.8, punta:0.6}},
+  spinner: {t:'Spinnerbait', s:'spinnerbait de doble cucharilla', r:'recogida constante pasando junto a la estructura', vel:2, capa:'media', p:[0,4], tq:[12,28], vto:1, luz:0.8, tur:1, forr:'alburno', sit:{cola:1, vegetacion:1, casa:0.6}},
+  chatter: {t:'Chatterbait', s:'chatterbait con trailer de pececillo', r:'recogida media con algún tirón; que roce el matorral o la piedra', vel:2, capa:'media', p:[0,4], tq:[12,28], vto:0.8, luz:0.6, tur:0.9, forr:'mixto', sit:{vegetacion:1, cola:0.8, casa:0.7}},
+  swim:    {t:'Swimbait', s:'swimbait de 10-13 cm (cabeza plomada o articulado)', r:'recogida lenta y constante a media agua, por donde se vea pasto', vel:2, capa:'media', p:[1,6], tq:[13,26], vto:0.3, luz:0.5, tur:-0.2, forr:'alburno', sit:{punta:0.8, otro:0.8, veril:0.5}},
+  sup:     {t:'Superficie', s:'stickbait (paseante) o popper', r:'walking the dog con paradas; si sale y falla, insiste', vel:2, capa:'sup', p:[0,4], tq:[16,30], vto:-0.7, luz:1.5, tur:-0.2, forr:'alburno', sit:{punta:1, cola:0.8, casa:0.6, vegetacion:0.5}},
+  rana:    {t:'Rana', s:'rana hueca', r:'sobre el matorral; espera a que hunda la rana antes de clavar', vel:1, capa:'sup', p:[0,2], tq:[20,32], vto:-0.6, luz:1, tur:0, forr:'mixto', sit:{vegetacion:1.5}},
+  carolina:{t:'Carolina', s:'carolina con lagarto o gusano de 6"', r:'arrástralo despacio por el veril y las lomas; nota el plomo pasar de duro a blando', vel:1, capa:'fondo', p:[3,10], tq:[12,30], vto:0.2, luz:-0.2, tur:0.1, forr:'cangrejo', sit:{loma:1, veril:0.7}},
+  under:   {t:'Underspin', s:'cabeza underspin con pececillo de vinilo', r:'cuenta hasta la profundidad del pez y recoge lento y constante', vel:2, capa:'media', p:[3,10], tq:[8,24], vto:0.2, luz:0, tur:-0.2, forr:'alburno', sit:{otro:1, veril:0.6, punta:0.5}},
+  // --- añadidas por el panel de expertos ---
+  fluke:   {t:'Vinilo al alburno (fluke)', s:'fluke o soft-jerk de 10-12 cm, sin plomo o cabeza de 3-5 g', r:'tirones erráticos y caídas, imitando al alburno herido; recoge el hilo flojo', vel:2, capa:'media', p:[0.5,5], tq:[9,27], vto:0.5, luz:0.2, tur:-0.2, forr:'alburno', sit:{punta:1, veril:0.8, cola:0.8, otro:0.8, casa:0.4}},
+  spybait: {t:'Spybait', s:'spybait hundido de 6-9 cm (dos hélices)', r:'cuenta hasta la profundidad del pez y recoge muy lento y constante, sin tirones', vel:1, capa:'media', p:[2,9], tq:[7,22], vto:-0.7, luz:-0.5, tur:-0.9, fin:1, forr:'alburno', sit:{veril:1, punta:0.9, loma:0.8, otro:0.8}},
+  vertical:{t:'Vertical al banco', s:'minnow/damiki o jig-minnow de 7-10 cm, en vertical sobre la sonda', r:'déjalo caer a la altura del pez que marque la sonda y agítalo sin apenas subirlo', vel:1, capa:'media', p:[4,25], tq:[4,14], vto:-0.3, luz:0, tur:-0.4, fin:1, forr:'alburno', sit:{veril:1, loma:1, otro:0.8, punta:0.5}},
+  tubo:    {t:'Tubo', s:'tubo (tube) de 3-4" con cabeza interior', r:'déjalo caer junto a la estructura; saltos cortos que lo hagan girar al bajar', vel:1, capa:'fondo', p:[1,8], tq:[12,26], vto:-0.2, luz:-0.2, tur:-0.1, fin:1, forr:'mixto', sit:{casa:0.9, punta:0.7, cola:0.7, vegetacion:0.6, veril:0.5}},
+  spoon:   {t:'Flutter spoon', s:'cuchara de aleteo (flutter spoon) de 10-18 g', r:'sobre la loma con pasto: déjala revolotear al caer; la picada casi siempre es en la caída', vel:2, capa:'fondo', p:[5,13], tq:[18,32], vto:0.3, luz:0.1, tur:0, forr:'alburno', sit:{loma:1, veril:0.9, punta:0.5}},
+  glide:   {t:'Swimbait grande (glide)', s:'swimbait articulado (glide) de 15-20 cm', r:'nado en S con pausas largas; para en seco si ves que lo sigue un pez grande', vel:2, capa:'media', p:[1,6], tq:[8,24], vto:0.2, luz:0.3, tur:-0.3, forr:'alburno', sit:{punta:1, veril:0.7, otro:0.7, casa:0.4}},
+  arig:    {t:'A-rig (paraguas)', s:'umbrella rig con 3-5 vinilos pequeños tipo alburno — revisa la normativa de anzuelos armados del tramo', r:'recoge lento y constante a la profundidad del banco que marque la sonda; paradas al chocar', vel:2, capa:'media', p:[3,12], tq:[5,16], vto:0.4, luz:0.1, tur:-0.2, forr:'alburno', sit:{veril:1, loma:0.9, punta:0.8, otro:0.8}},
 };
 for (const k in C) C[k].k = k;
 // familias: la alternativa siempre es de otra familia (si el jerk no funciona, no tiene sentido otro jerk)
-const FAM = {futbol:'jig', jig:'jig', texas:'texas', texasL:'texas', wacky:'senko', ned:'fin', drop:'fin', carolina:'arrastre', blade:'vertical',
-  jerk:'jerk', crankM:'crank', crankP:'crank', lipless:'lipless', spinner:'alambre', chatter:'alambre', swim:'swim', under:'swim', sup:'sup', rana:'sup'};
+const FAM = {futbol:'jig', jig:'jig', texas:'texas', texasL:'texas', tubo:'texas', wacky:'senko', ned:'fin', drop:'fin', carolina:'arrastre',
+  blade:'vertical', vertical:'vertical', spoon:'spoon', jerk:'jerk', crankM:'crank', crankP:'crank', lipless:'lipless',
+  spinner:'alambre', chatter:'alambre', swim:'swim', under:'swim', glide:'swim', arig:'swim', fluke:'fluke', spybait:'spy', sup:'sup', rana:'sup'};
 // agua típica de cada época (para las zonas de un mes sin datos del día)
 const TIP = {'Invierno':9, 'Final del invierno':11, 'Pre-freza':14, 'Freza':18, 'Post-freza / principio de verano':22, 'Verano':26, 'Principio de otoño':23, 'Otoño':19, 'Otoño tardío':14};
 
-// Criterio del experto: técnica principal y alternativa de partida por época y sitio
-const T = {
+// Criterio del experto: técnica principal y alternativa de partida por época y sitio (base común)
+const BASE = {
   'Invierno': {veril:['futbol','drop'], loma:['drop','futbol'], punta:['futbol','blade'], casa:['jig','drop'], cola:['blade','jerk'], vegetacion:['jig','drop'], otro:['drop','blade']},
   'Final del invierno': {veril:['jerk','jig'], loma:['drop','ned'], punta:['jerk','jig'], casa:['jig','ned'], cola:['jerk','lipless'], vegetacion:['jig','jerk'], otro:['ned','drop']},
   'Pre-freza': {veril:['crankM','jig'], loma:['crankM','carolina'], punta:['jerk','crankM'], casa:['jig','texas'], cola:['lipless','chatter'], vegetacion:['chatter','lipless'], otro:['jerk','jig']},
   'Freza': {veril:['texas','ned'], loma:['ned','texas'], punta:['wacky','texasL'], casa:['texasL','wacky'], cola:['texasL','wacky'], vegetacion:['wacky','texasL'], otro:['wacky','ned']},
   'Post-freza / principio de verano': {veril:['wacky','drop'], loma:['carolina','drop'], punta:['sup','wacky'], casa:['sup','texas'], cola:['sup','swim'], vegetacion:['rana','wacky'], otro:['wacky','sup']},
-  'Verano': {veril:['drop','crankP'], loma:['carolina','drop'], punta:['crankP','drop'], casa:['texas','wacky'], cola:['sup','spinner'], vegetacion:['rana','texas'], otro:['drop','under']},
+  'Verano': {veril:['drop','crankP'], loma:['carolina','spoon'], punta:['crankP','drop'], casa:['texas','wacky'], cola:['sup','spinner'], vegetacion:['rana','texas'], otro:['drop','under']},
   'Principio de otoño': {veril:['crankM','under'], loma:['crankP','carolina'], punta:['sup','crankM'], casa:['chatter','texas'], cola:['spinner','sup'], vegetacion:['chatter','spinner'], otro:['swim','sup']},
   'Otoño': {veril:['lipless','crankM'], loma:['crankP','under'], punta:['crankM','swim'], casa:['chatter','jig'], cola:['spinner','lipless'], vegetacion:['chatter','spinner'], otro:['swim','lipless']},
   'Otoño tardío': {veril:['jerk','blade'], loma:['drop','blade'], punta:['lipless','jerk'], casa:['jig','jerk'], cola:['lipless','jerk'], vegetacion:['jig','lipless'], otro:['blade','drop']},
 };
+// Caspe/Mequinenza (alburno pelágico): en frío el pez suspende alto sobre el cauce → vertical/jerk/glide; Jándula mantiene la base (cangrejo de fondo).
+const CX = {
+  'Invierno': {veril:['vertical','jerk'], loma:['vertical','drop'], punta:['jerk','blade'], cola:['jerk','vertical'], otro:['vertical','drop']},
+  'Final del invierno': {loma:['jerk','drop'], otro:['vertical','drop']},
+  'Pre-freza': {loma:['crankM','swim'], veril:['jerk','crankM']},
+  'Freza': {cola:['texasL','chatter']},
+  'Verano': {loma:['spoon','crankP']},
+  'Otoño tardío': {veril:['jerk','vertical'], loma:['vertical','blade'], otro:['vertical','blade']},
+};
+const T = {}; for (const f in BASE) T[f] = Object.assign({}, BASE[f], (!JD && CX[f]) || {});
 const FRIA = new Set(['Invierno','Final del invierno','Pre-freza','Otoño tardío']);
 const GRANDE = new Set(['Pre-freza','Otoño','Principio de otoño','Otoño tardío']);
 
@@ -88,6 +109,7 @@ function ahora(){
   const ip=horaMasCercana(hp, now);
   if (ip>=6) c.dp6 = hp.pressure_msl[ip]-hp.pressure_msl[ip-6];
   if (ip>=24) c.dp24 = hp.pressure_msl[ip]-hp.pressure_msl[ip-24];
+  if (ip>=0 && hp && hp.pressure_msl) c.pres = hp.pressure_msl[ip];
   // bajón de temperatura del aire: hoy frente a los 3 días anteriores
   try{ const d=wx2&&wx2.daily; if (d && d.temperature_2m_mean){ const hoy=diaLocal(), k=d.time.indexOf(hoy);
     if (k>=3) c.dTaire = d.temperature_2m_mean[k] - (d.temperature_2m_mean[k-1]+d.temperature_2m_mean[k-2]+d.temperature_2m_mean[k-3])/3; } }catch(e){}
@@ -119,6 +141,9 @@ function puntua(tc, x){
   const pr = T[x.fase] && T[x.fase][x.tipo] || ['drop','jig'];
   if (pr[0]===tc.k) add('experto', 1.6); else if (pr[1]===tc.k) add('experto', 1.2);
   add('sitio', 0.6*(tc.sit[x.tipo]||0));
+  // pez pasto del embalse: Caspe = alburno (pelágico); Jándula = cangrejo (bentónico)
+  if (tc.forr){ if (JD) add('pasto', tc.forr==='cangrejo' ? 0.5 : tc.forr==='alburno' ? -0.35 : 0);
+    else        add('pasto', tc.forr==='alburno'  ? 0.5 : tc.forr==='cangrejo' ? -0.25 : 0); }
   if (x.d!=null){ const fu = x.d<tc.p[0] ? tc.p[0]-x.d : x.d>tc.p[1] ? x.d-tc.p[1] : 0; add('prof', fu ? -Math.min(1.6, 0.3*fu) : 0.6); }
   if (x.tS!=null){ const fu = x.tS<tc.tq[0] ? tc.tq[0]-x.tS : x.tS>tc.tq[1] ? x.tS-tc.tq[1] : 0; add('temp', fu ? -Math.min(1.6, 0.35*fu) : 0.3); }
   // pendiente: los señuelos de fondo y de caída rinden en caídas; los de recogida, en lo tendido
@@ -128,33 +153,44 @@ function puntua(tc, x){
     if (FRIA.has(x.fase) && x.sol>0.6 && tc.capa!=='fondo') add('sol', 0.3); }
   if (!x.hoy) return sc;
   const c=x.c;
-  // viento: en la orilla donde entra, reacción; en calma, finesse y superficie
+  // viento: en la orilla donde entra, reacción; en calma, finesse y superficie. El cierzo frío de invierno apaga la orilla batida expuesta.
   if (c.v!=null){
-    if (c.v>=10) add('viento', 0.55*tc.vto*clamp((c.v-8)/14,0,1.3) + (x.bat>0.3 ? 0.45*Math.max(0,tc.vto) : 0));
-    else if (c.v<5) add('calma', -0.35*tc.vto);
+    if (c.v>=10){ let kBat = x.bat>0.3 ? 0.45*Math.max(0,tc.vto) : 0;
+      if (FRIA.has(x.fase) && c.dTaire!=null && c.dTaire<=-3) kBat *= 0.3;   // cierzo frío: el pez se va al abrigo soleado
+      else if (!FRIA.has(x.fase) && x.bat>0.3) kBat *= 1.3;                  // en templado/otoño el viento concentra pasto a sotavento
+      add('viento', 0.55*tc.vto*clamp((c.v-8)/14,0,1.3) + kBat); }
+    else if (c.v<5) add('calma', -0.4*tc.vto);
     if ((c.racha||0)>=40 && (tc.fin || tc.capa==='sup')) add('racha', -0.5);
   }
-  if (x.afl>0.3 && !FRIA.has(x.fase) && x.fase!=='Freza') add('afl', tc.capa==='fondo' ? -0.2 : 0.2);   // agua de fondo que aflora: pasto y pez arriba
+  if (x.afl>0.3 && !FRIA.has(x.fase) && x.fase!=='Freza') add('afl', tc.capa==='fondo' ? -0.2 : 0);   // agua de fondo aflorada: fría y sin oxígeno, no premia nada
   // luz
-  add('luz', 0.55*tc.luz*c.L);
+  add('luz', 0.6*tc.luz*c.L);
   // turbidez
-  add('turbidez', 0.5*tc.tur*c.tur);
-  // presión: frente que llega (baja) → activo; tras el frente (sube fuerte) → apático
+  add('turbidez', 0.6*tc.tur*c.tur);
+  // agua MUY clara (deshielos de Caspe, Jándula): manda el finesse; lo ruidoso/rápido espanta
+  if (c.tur<=-0.4) add('clara', (tc.fin?0.5:0) + (tc.vel>=3?-0.5 : tc.vel>=2&&!tc.fin?-0.2 : 0));
+  // presión: frente que llega (baja) → activo; tras el frente (sube fuerte, anticiclón) → apático
   const tras = (c.dp24!=null && c.dp24>=4) || (c.dp6!=null && c.dp6>=2.5);
-  const llega = c.dp6!=null && c.dp6<=-1.5;
-  if (tras){ add('frente', tc.fin ? 0.9 : tc.vel>=3 ? -0.7 : tc.capa==='sup' ? -0.7 : tc.vel>=2 ? -0.3 : 0); }
+  const llega = c.dp6!=null && c.dp6<=-2.5;
+  if (tras){ let f = tc.fin ? 0.9 : tc.vel>=3 ? -0.8 : tc.capa==='sup' ? -0.8 : tc.vel>=2 ? -0.3 : 0;
+    if (tc.capa==='media' && tc.vel===1) f += 0.4;                          // post-frente: media agua lenta (spybait, vertical) también funciona
+    if (c.pres!=null && c.pres>=1025) f += tc.fin ? 0.2 : 0;                 // día azul de anticiclón: aún más finesse
+    add('frente', f); }
   if (llega){ add('presion', tc.vel>=2 ? 0.45 : 0); }
   // bajón de temperatura del aire
   if (c.dTaire!=null && c.dTaire<=-4){ add('frio', tc.vel===1 ? 0.8 : tc.capa==='sup' ? -1 : tc.vel>=3 ? -0.8 : -0.5); }
   // lluvia ahora: superficie y reacción
   if ((c.lluviaAhora||0)>0.3) add('lluvia', tc.capa==='sup' ? 0.35 : tc.vel>=2 ? 0.25 : 0);
-  // nivel: subiendo → lo recién mojado (cobertura somera); bajando → afuera, a la primera caída
+  // termoclina de verano: no mandar al pez bajo el oxígeno (el epilimnion ronda 8 m en Caspe, algo más en Jándula claro)
+  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = JD?11:8; if (tc.p[0] > zT) add('termo', -0.6); }
+  // nivel: subiendo → lo recién mojado (cobertura somera); bajando → afuera, a la primera caída; vaciado fuerte → al cauce
   if (c.cmd!=null){ if (c.cmd>5 && tc.p[0]<=1 && (tc.sit.vegetacion||tc.sit.cola)) add('nivel', 0.35);
-    if (c.cmd<-5){ add('nivel', tc.p[1]>=8 ? 0.6 : tc.p[1]<=4.5 ? -0.6 : tc.p[1]<=6 ? -0.3 : 0); } }
+    if (c.cmd<-15){ add('nivel', tc.p[1]>=8 ? 0.6 : -0.8); }
+    else if (c.cmd<-5){ add('nivel', tc.p[1]>=8 ? 0.6 : tc.p[1]<=4.5 ? -0.6 : tc.p[1]<=6 ? -0.3 : 0); } }
   // noche
   if (c.noche){ add('noche', tc.k==='spinner'||tc.k==='jig'||tc.k==='texas'||tc.k==='chatter' ? 0.9 : tc.capa==='sup' && x.tS>=20 ? 0.6 : tc.capa==='sup' ? -0.8 : tc.vel>=3 || tc.fin || tc.k==='jerk' || tc.k==='swim' ? -0.8 : -0.2); }
-  // luna llena en freza: el pez entra a frezar a lo somero
-  if (x.fase==='Freza' && c.luna>0.85 && tc.p[0]<=1) add('luna', 0.3);
+  // luna llena (o nueva) en freza: el pez entra a frezar a lo somero
+  if (x.fase==='Freza' && (c.luna>0.85 || c.luna<0.15) && tc.p[0]<=1) add('luna', 0.3);
   // lo que te ha funcionado a ti en esta época
   if (x.mio && x.mio[tc.t]) add('tuyo', Math.min(1, 0.25*x.mio[tc.t]));
   return sc;
@@ -165,19 +201,27 @@ const suma = sc => Object.values(sc).reduce((a,b)=>a+b,0);
 function razones(sc, x){
   const c=x.c||{}, R={
     experto:'criterio del experto para la época y el sitio', sitio:'encaja en este tipo de sitio',
+    pasto: JD ? 'imita al cangrejo/pez sol' : 'imita al alburno',
     prof: x.d!=null ? `${n1(x.d)} m de fondo` : '', temp: x.tS!=null ? `agua a ${n1(x.tS)} °C` : '',
     pend:'caída marcada', sombra:'orilla con sombra', sol:'orilla al sol',
     viento: c.v!=null ? `viento de ${n0(c.v)} km/h${x.bat>0.3?' entrando en esta orilla':''}` : '', calma:'calma', racha:'',
-    afl:'agua de fondo aflorando con el viento', luz: c.L>0.3 ? (c.noche?'de noche':'poca luz') : c.L<-0.3 ? 'sol alto y cielo limpio' : '',
+    afl:'', luz: c.L>0.3 ? (c.noche?'de noche':'poca luz') : c.L<-0.3 ? 'sol alto y cielo limpio' : '',
     turbidez: c.tur>0.3 ? (c.lluvia3>=10?'agua tomada por la lluvia':'agua turbia') : c.tur<-0.3 ? 'agua clara' : '',
+    clara:'agua muy clara, pez fino', termo:'',
     frente:'tras el frente (presión subiendo)', presion:'presión bajando', frio:'bajón de temperatura del aire',
-    lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : 'nivel bajando', noche:'de noche', luna:'luna llena', tuyo:'te ha dado peces'};
+    lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : c.cmd<-15 ? 'desembalse fuerte' : 'nivel bajando', noche:'de noche', luna:'freza con luna', tuyo:'te ha dado peces'};
   return Object.entries(sc).filter(([k,v])=>v>0.15 && R[k]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>R[k]);
 }
 
 // ritmo, tamaño, peso y color
 function ritmo(tc, x){
-  const t=x.tS; if (t==null) return '';
+  const t=x.tS;
+  if (tc.k==='spybait') return 'recogida lentísima y constante, sin tirones';
+  if (tc.k==='vertical') return 'a la altura del banco, agítalo sin subirlo';
+  if (tc.k==='fluke') return 'tirones y caídas; deja que planee como un pez herido';
+  if (tc.k==='spoon') return 'déjala revolotear en la caída';
+  if (tc.k==='glide') return 'nado en S con pausas largas';
+  if (t==null) return '';
   if (tc.k==='jerk') return t<9 ? 'paradas de 15-20 s' : t<13 ? 'paradas de 5-10 s' : 'paradas cortas, de 1-3 s';
   if (tc.vel===1) return t<10 ? 'muy despacio' : t<16 ? 'despacio' : '';
   if (tc.vel>=2 && t<12) return 'más despacio de lo normal';
@@ -186,8 +230,8 @@ function ritmo(tc, x){
 }
 function tamano(tc, x){
   const c=x.c||{}, tras=(c.dp24!=null&&c.dp24>=4)||(c.dp6!=null&&c.dp6>=2.5);
-  if (tras || (c.tur!=null && c.tur<-0.5 && !GRANDE.has(x.fase)) || (x.tS!=null && x.tS<9)) return 'pequeño';
-  if (GRANDE.has(x.fase) || (c.tur!=null && c.tur>0.5)) return 'grande';
+  if (tras || (c.tur!=null && c.tur<(JD?-0.3:-0.5) && !GRANDE.has(x.fase)) || (x.tS!=null && x.tS<9)) return 'pequeño';
+  if (GRANDE.has(x.fase) || (c.tur!=null && c.tur>0.5) || (c.v!=null && c.v>=15)) return 'grande';
   return '';
 }
 function peso(tc, d, v){
@@ -196,9 +240,13 @@ function peso(tc, d, v){
   if (k==='futbol'||k==='jig') return ['10 g','14 g','14-18 g','21 g'][i];
   if (k==='drop'||k==='carolina') return ['5 g','7 g','10 g','14 g'][i];
   if (k==='texasL') return 'sin plomo o 1,8 g';
-  if (k==='texas') return ['3,5-5 g','7 g','10 g','14 g'][i];
+  if (k==='texas'||k==='tubo') return ['3,5-5 g','7 g','10 g','14 g'][i];
   if (k==='ned') return ['2,5 g','3,5 g','5 g','7 g'][i];
-  if (k==='under') return ['5 g','7 g','10 g','14 g'][i];
+  if (k==='under'||k==='vertical') return ['7 g','10 g','14 g','21 g'][i];
+  if (k==='fluke') return 'sin plomo o 3-5 g';
+  if (k==='spybait') return 'hundido, 7-15 g';
+  if (k==='spoon') return d!=null && d>8 ? '18 g' : '10-14 g';
+  if (k==='arig') return '3,5 g por cabeza';
   if (k==='blade') return d!=null && d>8 ? '14-21 g' : '10-14 g';
   if (k==='lipless') return d!=null && d>3 ? '21 g' : '14 g';
   if (k==='crankM'||k==='crankP') return d!=null ? `que baje a ${Math.max(1,Math.round(Math.min(d,7)))} m` : '';
@@ -207,13 +255,14 @@ function peso(tc, d, v){
 function color(tc, x){
   const c=x.c||{}, tur=c.tur!=null?c.tur:(JD?-0.5:0.3), L=c.L!=null?c.L:0, frio=FRIA.has(x.fase);
   const pasto = JD ? 'cangrejo o pez sol (verde y naranja)' : 'alburno (plata y blanco)';
+  const rojoFrio = frio ? (JD ? '; con el agua fría, rojo cangrejo' : '; o espalda azul si el agua está clara') : '';
   if (c.noche) return tc.capa==='sup' ? 'negro (silueta)' : 'negro o negro-azul';
-  if (tc.k==='blade') return L>0.3 || tur>0.3 ? 'dorado o negro' : 'plata o cromo';
+  if (tc.k==='blade'||tc.k==='spoon') return L>0.3 || tur>0.3 ? 'dorado o negro' : 'plata o cromo';
   if (tc.capa==='sup') return L>0.3 ? 'negro o colores oscuros' : 'hueso o '+pasto;
   const reac = tc.vel>=2;
-  if (reac){ if (tur>0.3) return 'chartreuse o blanco' + (frio ? '; con el agua fría, rojo cangrejo' : '');
+  if (reac){ if (tur>0.3) return 'chartreuse o blanco' + (frio && JD ? ', o rojo cangrejo' : '');
     if (L>0.3) return 'con contraste (blanco, chartreuse o firetiger)';
-    return 'natural, imitando al ' + pasto + (frio ? '; o rojo cangrejo' : ''); }
+    return 'natural, imitando al ' + pasto + rojoFrio; }
   if (tur>0.3 || L>0.3) return 'negro-azul o junebug';
   return x.fase==='Freza' ? 'blanco o claro (para ver la picada en el nido)' : 'verde calabaza o watermelon';
 }
@@ -232,6 +281,7 @@ function tipoZona(z){
   if (z.d!=null && z.d<3 && (z.abrigo||0)>0.4) return 'cola';
   if ((z.bat||0)>0.3) return 'punta';
   if (z.d!=null && z.d>7) return 'loma';
+  if ((z.pend==null || z.pend<0.25) && z.d!=null && z.d>=2 && z.d<=8 && (z.abrigo||0)<0.3) return 'otro';   // agua abierta sobre el pasto: media agua
   return 'veril';
 }
 
@@ -257,11 +307,12 @@ function para(sitio, o){
   const c = x.c, notas = [];
   if (hoy){
     if (c.dp24!=null && c.dp24>=4 || c.dp6!=null && c.dp6>=2.5) notas.push('tras el frente: lanza más preciso y deja el señuelo más tiempo en la estructura');
-    else if (c.dp6!=null && c.dp6<=-1.5) notas.push('presión bajando antes del cambio de tiempo: suele ser el mejor momento');
+    else if (c.dp6!=null && c.dp6<=-2.5) notas.push('presión bajando antes del cambio de tiempo: suele ser el mejor momento');
     if (c.v!=null && c.v>=15) notas.push(`con ${n0(c.v)} km/h ponte a sotavento, lanza a favor y sube el peso`);
     if (c.racha!=null && c.racha>=45) notas.push(`rachas de ${n0(c.racha)} km/h: ojo a la navegación`);
     if (c.niebla) notas.push('niebla: navega despacio; el pez suele estar arriba');
-    if (c.cmd!=null && c.cmd<-5) notas.push(`el nivel baja ${n0(-c.cmd)} cm al día: el pez sale de lo somero`);
+    if (c.cmd!=null && c.cmd<-15) notas.push(`desembalse fuerte (${n0(-c.cmd)} cm/día): el pez deja colas y vegetación; vete al cauce viejo y a las primeras caídas`);
+    else if (c.cmd!=null && c.cmd<-5) notas.push(`el nivel baja ${n0(-c.cmd)} cm al día: el pez sale de lo somero`);
     if (c.cmd!=null && c.cmd>5) notas.push(`el nivel sube ${n0(c.cmd)} cm al día: pesca lo recién inundado`);
     if (c.noche && FRIA.has(fase)) notas.push('de noche y con el agua fría el pez apenas come: mejor en las horas centrales del día');
     if (c.dTaire!=null && c.dTaire<=-4) notas.push(`el aire ha bajado ${n0(-c.dTaire)} °C: pez más parado`);
