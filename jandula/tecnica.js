@@ -81,9 +81,11 @@ const BASE = {
 const CX = {
   'Invierno': {veril:['vertical','jerk'], loma:['vertical','drop'], punta:['jerk','blade'], cola:['jerk','vertical'], otro:['vertical','drop']},
   'Final del invierno': {loma:['jerk','drop'], otro:['vertical','drop']},
-  'Pre-freza': {loma:['crankM','swim'], veril:['jerk','crankM']},
+  'Pre-freza': {loma:['crankM','swim']},   // veril queda en BASE (crankM/jig): en Caspe teñido el jerk de agua clara no es el nº1 pre-freza
   'Freza': {cola:['texasL','chatter']},
+  'Post-freza / principio de verano': {punta:['sup','fluke'], otro:['fluke','wacky']},   // fluke al alburno, el señuelo de Caspe
   'Verano': {loma:['spoon','crankP']},
+  'Otoño': {punta:['crankM','fluke'], otro:['fluke','swim']},
   'Otoño tardío': {veril:['jerk','vertical'], loma:['vertical','blade'], otro:['vertical','blade']},
 };
 const T = {}; for (const f in BASE) T[f] = Object.assign({}, BASE[f], (!JD && CX[f]) || {});
@@ -141,8 +143,9 @@ function puntua(tc, x){
   const pr = T[x.fase] && T[x.fase][x.tipo] || ['drop','jig'];
   if (pr[0]===tc.k) add('experto', 1.6); else if (pr[1]===tc.k) add('experto', 1.2);
   add('sitio', 0.6*(tc.sit[x.tipo]||0));
-  // pez pasto del embalse: Caspe = alburno (pelágico); Jándula = cangrejo (bentónico)
-  if (tc.forr){ if (JD) add('pasto', tc.forr==='cangrejo' ? 0.5 : tc.forr==='alburno' ? -0.35 : 0);
+  // pez pasto del embalse: Caspe = alburno (pelágico); Jándula = cangrejo (bentónico), pero con pez sol
+  // → en Jándula no se castiga la finesse fina de pececillo (spybait, vertical), que es su señuelo de agua clara
+  if (tc.forr){ if (JD) add('pasto', tc.forr==='cangrejo' ? 0.5 : (tc.forr==='alburno' && !tc.fin) ? -0.35 : 0);
     else        add('pasto', tc.forr==='alburno'  ? 0.5 : tc.forr==='cangrejo' ? -0.25 : 0); }
   if (x.d!=null){ const fu = x.d<tc.p[0] ? tc.p[0]-x.d : x.d>tc.p[1] ? x.d-tc.p[1] : 0; add('prof', fu ? -Math.min(1.6, 0.3*fu) : 0.6); }
   if (x.tS!=null){ const fu = x.tS<tc.tq[0] ? tc.tq[0]-x.tS : x.tS>tc.tq[1] ? x.tS-tc.tq[1] : 0; add('temp', fu ? -Math.min(1.6, 0.35*fu) : 0.3); }
@@ -155,10 +158,11 @@ function puntua(tc, x){
   const c=x.c;
   // viento: en la orilla donde entra, reacción; en calma, finesse y superficie. El cierzo frío de invierno apaga la orilla batida expuesta.
   if (c.v!=null){
-    if (c.v>=10){ let kBat = x.bat>0.3 ? 0.45*Math.max(0,tc.vto) : 0;
-      if (FRIA.has(x.fase) && c.dTaire!=null && c.dTaire<=-3) kBat *= 0.3;   // cierzo frío: el pez se va al abrigo soleado
+    if (c.v>=10){ const cierzoFrio = FRIA.has(x.fase) && c.dTaire!=null && c.dTaire<=-3;
+      let kBat = x.bat>0.3 ? 0.45*Math.max(0,tc.vto) : 0;
+      if (cierzoFrio) kBat *= 0.3;                                           // cierzo frío: el pez se va al abrigo soleado
       else if (!FRIA.has(x.fase) && x.bat>0.3) kBat *= 1.3;                  // en templado/otoño el viento concentra pasto a sotavento
-      add('viento', 0.55*tc.vto*clamp((c.v-8)/14,0,1.3) + kBat); }
+      add('viento', (cierzoFrio?0.2:0.55)*tc.vto*clamp((c.v-8)/14,0,1.3) + kBat); }   // con cierzo frío no se penaliza tanto la finesse (pez parado al abrigo)
     else if (c.v<5) add('calma', -0.4*tc.vto);
     if ((c.racha||0)>=40 && (tc.fin || tc.capa==='sup')) add('racha', -0.5);
   }
@@ -182,7 +186,7 @@ function puntua(tc, x){
   // lluvia ahora: superficie y reacción
   if ((c.lluviaAhora||0)>0.3) add('lluvia', tc.capa==='sup' ? 0.35 : tc.vel>=2 ? 0.25 : 0);
   // termoclina de verano: no mandar al pez bajo el oxígeno (el epilimnion ronda 8 m en Caspe, algo más en Jándula claro)
-  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = JD?11:8; if (tc.p[0] > zT) add('termo', -0.6); }
+  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = JD?11:8; if (x.d!=null && x.d>zT && tc.capa==='fondo') add('termo', -0.6); }
   // nivel: subiendo → lo recién mojado (cobertura somera); bajando → afuera, a la primera caída; vaciado fuerte → al cauce
   if (c.cmd!=null){ if (c.cmd>5 && tc.p[0]<=1 && (tc.sit.vegetacion||tc.sit.cola)) add('nivel', 0.35);
     if (c.cmd<-15){ add('nivel', tc.p[1]>=8 ? 0.6 : -0.8); }
@@ -258,6 +262,8 @@ function color(tc, x){
   const rojoFrio = frio ? (JD ? '; con el agua fría, rojo cangrejo' : '; o espalda azul si el agua está clara') : '';
   if (c.noche) return tc.capa==='sup' ? 'negro (silueta)' : 'negro o negro-azul';
   if (tc.k==='blade'||tc.k==='spoon') return L>0.3 || tur>0.3 ? 'dorado o negro' : 'plata o cromo';
+  // imitadores de pececillo en media agua (spybait, vertical): color de pez pasto, no de cangrejo
+  if (tc.forr==='alburno' && tc.capa==='media' && tc.vel<2) return tur>0.3 ? 'blanco o chartreuse' : 'plata, ghost o shad (imita al ' + pasto + ')';
   if (tc.capa==='sup') return L>0.3 ? 'negro o colores oscuros' : 'hueso o '+pasto;
   const reac = tc.vel>=2;
   if (reac){ if (tur>0.3) return 'chartreuse o blanco' + (frio && JD ? ', o rojo cangrejo' : '');
@@ -317,6 +323,7 @@ function para(sitio, o){
     if (c.noche && FRIA.has(fase)) notas.push('de noche y con el agua fría el pez apenas come: mejor en las horas centrales del día');
     if (c.dTaire!=null && c.dTaire<=-4) notas.push(`el aire ha bajado ${n0(-c.dTaire)} °C: pez más parado`);
   }
+  if (a.tc.k==='arig' || b.tc.k==='arig') notas.push('⚠️ A-rig (paraguas): prohibido en muchos tramos por llevar varios anzuelos armados; comprueba la normativa de tu confederación antes de montarlo');
   const fmtT = (tc,p) => `${E(tc.s)}${p?`, ${E(p)}`:''}`;
   const linea = `🎣 <b>${E(a.tc.t)}</b>${pA?` (${E(pA)})`:''}${tam?` ${tam}`:''} · ${E(col)}${rit?` · ${E(rit)}`:''} · si no pica: ${E(b.tc.t)}`;
   const det = `🎣 <b>Cómo pescarlo:</b> ${fmtT(a.tc,pA)}${tam?`, tamaño ${tam}`:''}: ${E(a.tc.r)}${rit?` (${E(rit)})`:''}. Color: ${E(col)}.`
