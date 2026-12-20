@@ -79,7 +79,13 @@ function tempAgua(j){
     }
   }
   est = Math.max(5, Math.min(31, est));
-  return {t:est, tend, fuente, modelo, medida};
+  // bache de post-freza: 0-16 días tras cruzar ~19 °C subiendo en primavera (los peces guardan/recuperan y comen poco)
+  let postFreza=false;
+  try{ const ds=Object.keys(porDia).sort(); let cruce=null;
+    for (let i=1;i<ds.length;i++){ const m=new Date(ds[i]).getMonth(); if (m<2||m>6) continue; if (porDia[ds[i-1]]<19 && porDia[ds[i]]>=19) cruce=ds[i]; }
+    if (cruce){ const dpf=(hoy-new Date(cruce))/864e5; if (dpf>=0 && dpf<=16) postFreza=true; }
+  }catch(e){}
+  return {t:est, tend, fuente, modelo, medida, postFreza};
 }
 function estacion(t, tend, mesQ){
   const mes=mesQ!=null ? mesQ : new Date().getMonth(), jd=STKEY==='jd';
@@ -177,7 +183,13 @@ function aguaCerca(pts, hh, rM, pmin){
 let demPedido=false;
 function pintaSitios(){
   if (!EST) return;
-  const pu=prefsUsuario(), rango = pu&&pu.prof ? [Math.max(0.5,(pu.prof[0]+EST.d[0])/2), (pu.prof[1]+EST.d[1])/2] : EST.d;
+  const pu=prefsUsuario(); let rango = pu&&pu.prof ? [Math.max(0.5,(pu.prof[0]+EST.d[0])/2), (pu.prof[1]+EST.d[1])/2] : EST.d.slice();
+  // profundidad objetivo modulada por las condiciones (no fija por época): agua clara → algo más hondo; calor de verano → hacia la termoclina
+  try{ const cc = window.btTecnica && btTecnica.ahora ? btTecnica.ahora() : null; const frias=['Invierno','Final del invierno','Pre-freza','Otoño tardío'];
+    if (cc){ const turb = cc.tur!=null?cc.tur : (STKEY==='jd'?-0.5:0.3);
+      if (turb < -0.3) rango=[rango[0]+1, rango[1]+1.5];                              // agua clara: el pez aguanta más hondo
+      if (!frias.includes(EST.f) && TA.t>=24){ const zT=(STKEY==='jd'?10:7)+Math.max(0,Math.min(4,TA.t-24)); rango=[Math.max(rango[0],zT-4), Math.min(Math.max(rango[1],zT-1), zT)]; }   // verano: pegado a la termoclina, nunca por debajo
+      rango=[Math.max(0.5,rango[0]), rango[1]]; } }catch(e){}
   const desde = lastFix || S('Ramp',null) || null;
   const w = vientoAhora(S('wx2',null));
   const hh = H!==null ? H : (typeof CV!=='undefined' && CV.L!=null ? CV.L : null);   // sin nivel puesto, el embalse lleno (como el mapa)

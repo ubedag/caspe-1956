@@ -196,6 +196,8 @@ function puntua(tc, x){
   if (c.noche){ add('noche', tc.k==='spinner'||tc.k==='jig'||tc.k==='texas'||tc.k==='chatter' ? 0.9 : tc.capa==='sup' && x.tS>=20 ? 0.6 : tc.capa==='sup' ? -0.8 : tc.vel>=3 || tc.fin || tc.k==='jerk' || tc.k==='swim' ? -0.8 : -0.2); }
   // luna llena (o nueva) en freza: el pez entra a frezar a lo somero
   if (x.fase==='Freza' && (c.luna>0.85 || c.luna<0.15) && tc.p[0]<=1) add('luna', 0.3);
+  // bache de post-freza: peces guardando el alevín, comen poco → finesse lento junto a la estructura, nada de reacción
+  if (x.postFreza && x.fase==='Post-freza / principio de verano') add('bache', (tc.fin || tc.k==='wacky' || tc.k==='texasL' || tc.k==='tubo') ? 0.7 : (tc.capa==='sup' || tc.vel>=2) ? -1.4 : 0);
   // lo que te ha funcionado a ti en esta época
   if (x.mio && x.mio[tc.t]) add('tuyo', Math.min(1, 0.25*x.mio[tc.t]));
   return sc;
@@ -214,7 +216,7 @@ function razones(sc, x){
     turbidez: (x.turEf>0.3) ? ((x.c&&x.c.turCola&&(x.tipo==='cola'||x.tipo==='vegetacion'))?'cola tomada por la lluvia':'agua turbia') : (x.turEf<-0.3) ? 'agua clara' : '',
     clara:'agua muy clara, pez fino', termo:'',
     frente:'tras el frente (presión subiendo)', presion:'presión bajando', frio:'bajón de temperatura del aire',
-    lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : c.cmd<-15 ? 'desembalse fuerte' : 'nivel bajando', noche:'de noche', luna:'freza con luna', tuyo:'te ha dado peces'};
+    lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : c.cmd<-15 ? 'desembalse fuerte' : 'nivel bajando', noche:'de noche', luna:'freza con luna', bache:'recién pasada la freza', tuyo:'te ha dado peces'};
   return Object.entries(sc).filter(([k,v])=>v>0.15 && R[k]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>R[k]);
 }
 
@@ -304,6 +306,7 @@ function para(sitio, o){
   const x = {fase, tipo: T[fase] && T[fase][sitio.tipo] ? sitio.tipo : 'otro', d: sitio.prof!=null ? sitio.prof : cel && cel.d, hoy,
     tS: o.t!=null ? o.t : (hoy ? ta.t + (cel && cel.dT || 0) : null),
     pend: cel && cel.pend, sol: cel && cel.sol, bat: cel && cel.bat || 0, afl: cel && cel.afl || 0,
+    postFreza: hoy && (o.postFreza!=null ? !!o.postFreza : !!ta.postFreza),
     c: hoy ? Object.assign({}, ahora(), o.c||{}) : {}, mio: misTecnicas(fase)};
   if (x.tS==null) x.tS = TIP[fase];
   // turbidez efectiva del sitio: la lluvia solo enturbia las colas/desembocaduras
@@ -326,6 +329,7 @@ function para(sitio, o){
     if (c.noche && FRIA.has(fase)) notas.push('de noche y con el agua fría el pez apenas come: mejor en las horas centrales del día');
     if (c.dTaire!=null && c.dTaire<=-4) notas.push(`el aire ha bajado ${n0(-c.dTaire)} °C: pez más parado`);
     if (c.turCola && (x.tipo==='cola'||x.tipo==='vegetacion')) notas.push('la lluvia ha enturbiado las colas: tira a contraste y vibración (chatter, spinner, lipless o craw rojo)');
+    if (x.postFreza) notas.push('recién pasada la freza: el pez guarda el alevín y come poco unos días; finesse lento y preciso junto al nido y la estructura somera');
   }
   if (a.tc.k==='arig' || b.tc.k==='arig') notas.push('⚠️ A-rig (paraguas): prohibido en muchos tramos por llevar varios anzuelos armados; comprueba la normativa de tu confederación antes de montarlo');
   const fmtT = (tc,p) => `${E(tc.s)}${p?`, ${E(p)}`:''}`;

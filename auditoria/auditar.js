@@ -124,6 +124,12 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'de noche y con bajón de frío: lento, nada de superficie', !/Superficie|Lipless|Jerkbait/.test(vo.noche.p) && /negro/.test(vo.noche.col) && !/Superficie|Lipless|Spinner/.test(vo.frio.p), `noche: ${vo.noche.p} · frío: ${vo.frio.p}`);
   ok(E, 'explica por qué recomienda cada técnica', Object.values(vo).every(x => x.det && x.por), vo.viento.por);
   ok(E, 'técnica distinta según la época y el tipo de sitio', var_.nFases >= 5 && var_.nSitios >= 4, `${var_.nFases} técnicas en 9 épocas · ${var_.nSitios} en 5 sitios`);
+  // bache de post-freza: con peces guardando, finesse junto al nido en vez de reacción/superficie
+  const pf = await p.evaluate(() => { const o = {c: {v: 4, solAlt: 20, L: 0, tur: 0, dp6: 0}};
+    const a = btTecnica.para({tipo: 'cola', prof: 2}, Object.assign({fase: 'Post-freza / principio de verano', t: 21, postFreza: true}, o));
+    const b = btTecnica.para({tipo: 'cola', prof: 2}, Object.assign({fase: 'Post-freza / principio de verano', t: 21, postFreza: false}, o));
+    return {pf: a.principal, por: /recién pasada la freza/.test(a.det), normal: b.principal}; });
+  ok(E, 'bache de post-freza: finesse junto al nido, no superficie', /Texas sin plomo|Wacky|Drop|Ned|Tubo|neko/.test(pf.pf) && !/Superficie/.test(pf.pf) && pf.por && /Superficie/.test(pf.normal), JSON.stringify(pf));
   await p.evaluate(() => { const s = document.getElementById('tmMes'); s.value = '3'; s.dispatchEvent(new Event('change')); const o = document.getElementById('tmOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
   ok(E, 'capa de zonas en el mapa', await esp(() => /mediados de abril/.test(document.getElementById('tmInfo').innerText) && document.querySelectorAll('#tmList .site').length > 0), await T('#tmInfo'));
   await p.evaluate(() => { const s = document.getElementById('tmVer'); s.value = 't'; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(500);
