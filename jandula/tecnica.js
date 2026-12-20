@@ -126,7 +126,7 @@ function ahora(){
   // turbidez: satélite si se ha mirado; si no, la lluvia de estos días y lo típico del embalse
   const tz=S('Turbidez',null);
   c.tur = tz==='turbia' ? 1 : tz==='algo' ? 0.4 : tz==='clara' ? -0.8 : (JD ? -0.5 : 0.3);
-  if (c.lluvia3!=null && c.lluvia3>=10) c.tur = Math.min(1, c.tur+0.6);
+  c.turCola = (c.lluvia3!=null && c.lluvia3>=10) ? 0.6 : 0;   // la lluvia enturbia solo las colas/desembocaduras, no todo el vaso (el cuerpo sigue claro)
   // índice de luz: +1 poca luz (alba, ocaso, muy nublado, niebla, lluvia), −1 sol alto y cielo limpio
   let L = c.solAlt<-6 ? 1 : c.solAlt<12 ? 0.9 : c.solAlt<25 ? 0.3 : -0.6;
   if (c.nub!=null) L += c.nub>=80 ? 0.8 : c.nub>=50 ? 0.4 : c.nub<20 && c.solAlt>=25 ? -0.3 : 0;
@@ -169,10 +169,11 @@ function puntua(tc, x){
   if (x.afl>0.3 && !FRIA.has(x.fase) && x.fase!=='Freza') add('afl', tc.capa==='fondo' ? -0.2 : 0);   // agua de fondo aflorada: fría y sin oxígeno, no premia nada
   // luz
   add('luz', 0.6*tc.luz*c.L);
-  // turbidez
-  add('turbidez', 0.6*tc.tur*c.tur);
+  // turbidez (la del sitio: en colas puede estar tomada por la lluvia aunque el resto del vaso siga claro)
+  const turEf = x.turEf!=null ? x.turEf : c.tur;
+  add('turbidez', 0.6*tc.tur*turEf);
   // agua MUY clara (deshielos de Caspe, Jándula): manda el finesse; lo ruidoso/rápido espanta
-  if (c.tur<=-0.4) add('clara', (tc.fin?0.5:0) + (tc.vel>=3?-0.5 : tc.vel>=2&&!tc.fin?-0.2 : 0));
+  if (turEf<=-0.4) add('clara', (tc.fin?0.5:0) + (tc.vel>=3?-0.5 : tc.vel>=2&&!tc.fin?-0.2 : 0));
   // presión: frente que llega (baja) → activo; tras el frente (sube fuerte, anticiclón) → apático
   const tras = (c.dp24!=null && c.dp24>=4) || (c.dp6!=null && c.dp6>=2.5);
   const llega = c.dp6!=null && c.dp6<=-2.5;
@@ -186,7 +187,7 @@ function puntua(tc, x){
   // lluvia ahora: superficie y reacción
   if ((c.lluviaAhora||0)>0.3) add('lluvia', tc.capa==='sup' ? 0.35 : tc.vel>=2 ? 0.25 : 0);
   // termoclina de verano: no mandar al pez bajo el oxígeno (el epilimnion ronda 8 m en Caspe, algo más en Jándula claro)
-  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = JD?11:8; if (x.d!=null && x.d>zT && tc.capa==='fondo') add('termo', -0.6); }
+  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = (JD?10:7) + clamp(x.tS-24,0,4); if (x.d!=null && x.d>zT && tc.capa==='fondo') add('termo', -0.6); }   // la termoclina se ahonda con el calor del verano
   // nivel: subiendo → lo recién mojado (cobertura somera); bajando → afuera, a la primera caída; vaciado fuerte → al cauce
   if (c.cmd!=null){ if (c.cmd>5 && tc.p[0]<=1 && (tc.sit.vegetacion||tc.sit.cola)) add('nivel', 0.35);
     if (c.cmd<-15){ add('nivel', tc.p[1]>=8 ? 0.6 : -0.8); }
@@ -210,7 +211,7 @@ function razones(sc, x){
     pend:'caída marcada', sombra:'orilla con sombra', sol:'orilla al sol',
     viento: c.v!=null ? `viento de ${n0(c.v)} km/h${x.bat>0.3?' entrando en esta orilla':''}` : '', calma:'calma', racha:'',
     afl:'', luz: c.L>0.3 ? (c.noche?'de noche':'poca luz') : c.L<-0.3 ? 'sol alto y cielo limpio' : '',
-    turbidez: c.tur>0.3 ? (c.lluvia3>=10?'agua tomada por la lluvia':'agua turbia') : c.tur<-0.3 ? 'agua clara' : '',
+    turbidez: (x.turEf>0.3) ? ((x.c&&x.c.turCola&&(x.tipo==='cola'||x.tipo==='vegetacion'))?'cola tomada por la lluvia':'agua turbia') : (x.turEf<-0.3) ? 'agua clara' : '',
     clara:'agua muy clara, pez fino', termo:'',
     frente:'tras el frente (presión subiendo)', presion:'presión bajando', frio:'bajón de temperatura del aire',
     lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : c.cmd<-15 ? 'desembalse fuerte' : 'nivel bajando', noche:'de noche', luna:'freza con luna', tuyo:'te ha dado peces'};
@@ -257,7 +258,7 @@ function peso(tc, d, v){
   return '';
 }
 function color(tc, x){
-  const c=x.c||{}, tur=c.tur!=null?c.tur:(JD?-0.5:0.3), L=c.L!=null?c.L:0, frio=FRIA.has(x.fase);
+  const c=x.c||{}, tur=x.turEf!=null?x.turEf:(c.tur!=null?c.tur:(JD?-0.5:0.3)), L=c.L!=null?c.L:0, frio=FRIA.has(x.fase);
   const pasto = JD ? 'cangrejo o pez sol (verde y naranja)' : 'alburno (plata y blanco)';
   const rojoFrio = frio ? (JD ? '; con el agua fría, rojo cangrejo' : '; o espalda azul si el agua está clara') : '';
   if (c.noche) return tc.capa==='sup' ? 'negro (silueta)' : 'negro o negro-azul';
@@ -305,6 +306,8 @@ function para(sitio, o){
     pend: cel && cel.pend, sol: cel && cel.sol, bat: cel && cel.bat || 0, afl: cel && cel.afl || 0,
     c: hoy ? Object.assign({}, ahora(), o.c||{}) : {}, mio: misTecnicas(fase)};
   if (x.tS==null) x.tS = TIP[fase];
+  // turbidez efectiva del sitio: la lluvia solo enturbia las colas/desembocaduras
+  x.turEf = clamp((x.c.tur||0) + (((x.tipo==='cola'||x.tipo==='vegetacion') && x.c.turCola) ? x.c.turCola : 0), -1, 1);
   const lista = Object.values(C).map(tc=>{ const sc=puntua(tc,x); return {tc, sc, p:suma(sc)}; }).sort((a,b)=>b.p-a.p);
   const a = lista[0], b = lista.find(e=>FAM[e.tc.k]!==FAM[a.tc.k]) || lista[1];
   const pA = peso(a.tc, x.d, x.c.v), pB = peso(b.tc, x.d, x.c.v), col = color(a.tc, x), rit = ritmo(a.tc, x), tam = tamano(a.tc, x);
@@ -322,6 +325,7 @@ function para(sitio, o){
     if (c.cmd!=null && c.cmd>5) notas.push(`el nivel sube ${n0(c.cmd)} cm al día: pesca lo recién inundado`);
     if (c.noche && FRIA.has(fase)) notas.push('de noche y con el agua fría el pez apenas come: mejor en las horas centrales del día');
     if (c.dTaire!=null && c.dTaire<=-4) notas.push(`el aire ha bajado ${n0(-c.dTaire)} °C: pez más parado`);
+    if (c.turCola && (x.tipo==='cola'||x.tipo==='vegetacion')) notas.push('la lluvia ha enturbiado las colas: tira a contraste y vibración (chatter, spinner, lipless o craw rojo)');
   }
   if (a.tc.k==='arig' || b.tc.k==='arig') notas.push('⚠️ A-rig (paraguas): prohibido en muchos tramos por llevar varios anzuelos armados; comprueba la normativa de tu confederación antes de montarlo');
   const fmtT = (tc,p) => `${E(tc.s)}${p?`, ${E(p)}`:''}`;

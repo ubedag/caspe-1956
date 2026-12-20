@@ -50,7 +50,9 @@ function vientoAhora(j){
 const NORMAL = STKEY==='jd' ? [9,10,13,16,20,25,28,28,24,19,13,10] : [9,9,11,14,18,22,25,26,24,20,16,12];
 // Medida real de referencia (sonda): corrige la estimación, con un peso que se va perdiendo en unas semanas.
 const AGUA_REF = STKEY==='jd' ? null : {t:16, fecha:'2026-12-10'};   // Caspe: 16 °C medidos por Antonio
-const TAU = STKEY==='jd' ? 12 : 25;   // días de inercia: Mequinenza, grande y hondo, se enfría y calienta muy despacio
+// inercia térmica ESTACIONAL (días): capa de mezcla fina en verano (responde rápido) vs columna isoterma en invierno (lentísima).
+// Así la primavera se detecta antes y la freza cae en fecha, sin perder la inercia larga real del invierno.
+const TAUf = STKEY==='jd' ? (w => w<12?30 : w<20?15 : 9) : (w => w<12?45 : w<20?22 : 12);
 function tempAgua(j){
   const doy = d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
   const hoy=new Date();
@@ -58,8 +60,8 @@ function tempAgua(j){
   let est=null, tend=0, fuente='normal de la época'; const porDia={};
   if (j && j.daily && j.daily.temperature_2m_mean){
     const T=j.daily.temperature_2m_mean, D=j.daily.time; let w=null, hist=[];
-    for (let i=0;i<T.length;i++){ if (new Date(D[i])>hoy) break; if (T[i]==null) continue; w = w===null ? clim(new Date(D[i])) : w + (T[i]-w)/TAU; hist.push(w); porDia[D[i]]=w+1.0; }
-    if (w!==null){ est = w + 1.0; tend = hist.length>7 ? hist[hist.length-1]-hist[hist.length-8] : 0; fuente='temperatura del aire de las últimas semanas'; }
+    for (let i=0;i<T.length;i++){ if (new Date(D[i])>hoy) break; if (T[i]==null) continue; w = w===null ? clim(new Date(D[i])) : w + (T[i]-w)/TAUf(w); hist.push(w); porDia[D[i]]=w+0.3; }
+    if (w!==null){ est = w + 0.3; tend = hist.length>7 ? hist[hist.length-1]-hist[hist.length-8] : 0; fuente='temperatura del aire de las últimas semanas'; }
   }
   if (est===null){ est = clim(hoy); tend = clim(new Date(hoy.getTime()+7*864e5))-est; }
   const modelo = est;
@@ -91,7 +93,7 @@ function estacion(t, tend, mesQ){
   if (t<15 && (invierno || tend<0)) return {f:'Final del invierno', d:[5,10], tipos:['veril','punta','casa','loma'], txt:`Pez todavía hondo, pero en los días de sol empieza a moverse hacia las primeras caídas junto a las zonas de freza, sobre todo en ${sur}. Jerkbait suspending muy lento, jig y drop shot.`};
   if (t<15) return {f:'Pre-freza', d:[3,7], tipos:['punta','cola','casa','veril'], txt:`El black bass sube hacia ${sur}: es el agua que antes se calienta. Paradas de 3-6 m junto a piedra, grava o estructura. Jerkbait, crankbait, lipless y jig.`};
   if (t<20 && otono) return {f:'Otoño', d:[2,6], tipos:['cola','punta','casa','vegetacion'], txt:'Persigue al pez pasto hacia las colas y orillas con viento. Señuelos rápidos: spinnerbait, crankbait, lipless, swimbait y superficie al amanecer.'};
-  if (t<20) return {f:'Freza', d:jd?[1.5,4]:[0.6,2.5], tipos:['cola','casa','vegetacion','punta'], txt:`Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. ${frezaVentana} Pesca de vista y señuelos lentos (texas, tubo, wacky); los machos cuidan el nido: si sacas uno, devuélvelo en el acto si la normativa del tramo lo permite.`};
+  if (t<19) return {f:'Freza', d:jd?[1.5,4]:[0.6,2.5], tipos:['cola','casa','vegetacion','punta'], txt:`Freza en colas someras y abrigadas, fondos duros a 1-3 m, junto a casas, muros y matorral inundado. ${frezaVentana} Pesca de vista y señuelos lentos (texas, tubo, wacky); los machos cuidan el nido: si sacas uno, devuélvelo en el acto si la normativa del tramo lo permite.`};
   if (t<25 && otono) return {f:'Principio de otoño', d:[2,6], tipos:['punta','cola','vegetacion','casa'], txt:'El agua empieza a enfriarse y el pez sale a comer pez pasto a puntas, colas y orillas batidas por el viento. Superficie (stickbait, popper), spinnerbait, crankbait y swimbait.'};
   if (t<25)  return {f:'Post-freza / principio de verano', d:[3,7], tipos:['punta','casa','veril','vegetacion'], txt:'Pez en la primera caída fuera de las zonas de freza: puntas, casas y muros a 3-7 m. Superficie al amanecer y al anochecer; rana en el matorral inundado.'};
   return {f:'Verano', d:jd?[6,12]:[3,8], tipos:['veril','casa','loma','punta'], txt:`Agua caliente: el pez busca la sombra y los veriles por encima de la termoclina (≈ ${termo}; mírala en la sonda: debajo apenas hay oxígeno ni pez). Superficie y rana al alba y al anochecer, de día profundo y en sombra; en julio y agosto la noche también da peces.`};
