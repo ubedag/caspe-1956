@@ -198,6 +198,18 @@ async function app(browser, emb, ruta, movil) {
   });
   ok(E, 'Home «hoy» abre con condiciones y botón para reabrir', home && home.abierta && home.chips >= 2 && home.reabrir, JSON.stringify(home));
   ok(E, 'Home reversible: interruptor «no abrir al empezar» y cerrar', home && home.off && home.on && home.cerrada, JSON.stringify(home));
+  // gestor de mapas offline: cuenta lo guardado y lo borra para liberar espacio
+  const mm = await p.evaluate(async () => {
+    if (!document.getElementById('mmBox')) return { err: 'no mmBox' };
+    const C = STKEY === 'jd' ? 'jandula-tiles' : 'caspe-v3', base = location.href.replace(/[^/]*$/, '');
+    let c = await caches.open(C); for (let i = 0; i < 3; i++) await c.put(new Request(base + 'tiles/_t' + i + '.png'), new Response(new Blob([new Uint8Array(1500)])));
+    openSheet('mas'); document.getElementById('mmChk').click(); await new Promise(r => setTimeout(r, 500));
+    const conMapa = /im[áa]genes/.test(document.getElementById('mmInfo').innerText);
+    document.getElementById('mmDel').click(); await new Promise(r => setTimeout(r, 600));
+    const keys = (await (await caches.open(C)).keys()).length;
+    return { conMapa, borrado: keys < 3 };
+  });
+  ok(E, 'gestor de mapas offline: cuenta lo guardado y lo borra', mm && mm.conMapa && mm.borrado, JSON.stringify(mm));
   await p.evaluate(() => btDebug.renderStats()); await p.waitForTimeout(300);
   ok(E, 'estadísticas nuevas', /Técnica/.test(await T('.st3')));
   // + Pez rápido
