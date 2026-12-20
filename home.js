@@ -91,9 +91,11 @@ function render(){
   const hoy = new Date().toLocaleDateString('es-ES',{weekday:'long', day:'numeric', month:'long'});
   const c = condiciones();
   wrap.innerHTML = `<h1>🎣 ¿Dónde pescar hoy?</h1><div class="hSub">${E(emb)} · ${E(hoy)}</div>${c.html}`
-    + `<div class="hH2">Mejores zonas ahora</div><div id="hZonas"><p class="hLoad">Calculando las zonas de hoy…</p></div>`
+    + `<div class="hH2">🎯 Mejores zonas por el agua y la época</div><div id="hZonas"><p class="hLoad">Calculando las zonas de hoy…</p></div>`
+    + `<div class="hH2">⭐ Mejores sitios del experto</div><div id="hSitios"><p class="hLoad">Buscando sitios…</p></div>`
     + botones();
   pintaZonas();
+  pintaSitios();
 }
 
 async function pintaZonas(){
@@ -107,9 +109,28 @@ async function pintaZonas(){
   }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular las zonas ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
 }
 
+function sitioCard(s,n){
+  const linea = s.tec ? s.tec.linea : '';
+  const why = s.why && s.why.length ? `<div class="hPor">${E(s.why.join(' · '))}</div>` : '';
+  return `<div class="hZona"><div class="hZtit"><span class="hBadge" style="background:#00897b;border-color:#fff">⭐${n+1}</span><span>${E((s.ico||'')+' '+(s.nom||'Sitio'))}</span></div>`
+    + why
+    + (linea?`<div class="hTec">${linea}</div>`:'')
+    + `<button class="hGo" onclick="btHome.ir(${s.ll[0].toFixed(6)},${s.ll[1].toFixed(6)},'${E((s.nom||'Sitio')).replace(/'/g,'')}')">🧭 Llévame a este sitio</button></div>`;
+}
+async function pintaSitios(){
+  const cont = $('hSitios'); if (!cont) return;
+  const D=window.btDebug2; if (!D || !D.SITIOS){ cont.innerHTML='<p class="hLoad">Abre 🎯 «Sitios de pesca» en el mapa.</p>'; return; }
+  try{
+    let S = D.SITIOS();
+    if (!S || !S.length){ if (D.pintaSitios) try{ D.pintaSitios(); }catch(e){} await new Promise(r=>setTimeout(r,700)); S = D.SITIOS(); }
+    if (!S || !S.length){ cont.innerHTML='<p class="hLoad">Aún no hay sitios (falta el nivel o el mapa del fondo). Ponlo en 💧 y vuelve a abrir.</p>'; return; }
+    cont.innerHTML = S.slice(0,3).map((s,i)=>sitioCard(s,i)).join('');
+  }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular los sitios ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
+}
+
 window.btHome = {
   abrir, cerrar,
-  ir(lat,lon,n){ cerrar(); try{ if (window.goTo) goTo(lat,lon,'Zona '+n); else map.setView([lat,lon],16); }catch(e){} },
+  ir(lat,lon,etq){ cerrar(); const nombre = typeof etq==='number' ? 'Zona '+etq : (etq||'Destino'); try{ if (window.goTo) goTo(lat,lon,nombre); else map.setView([lat,lon],16); }catch(e){} },
   auto(on){ store.set(STKEY+'HomeOff', !on); try{ toast && toast(on?'La pantalla de hoy se abrirá al empezar.':'Hecho: la app abrirá directa al mapa. Toca 🎣 arriba para ver «Hoy» cuando quieras.', 6000); }catch(e){} render(); }
 };
 
