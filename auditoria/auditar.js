@@ -143,6 +143,12 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'contexto del punto (profundidad, orilla, tramo, sol)', /Profundidad/.test(ctx3) && /orilla/.test(ctx3) && /desde la presa/.test(ctx3) && /Sol directo|sol directo/.test(ctx3), ctx3);
   const largo = await p.evaluate(() => btDebug3.GR.largo / 1000); ok(E, 'longitud del embalse por el agua razonable', largo > (emb === 'caspe' ? 40 : 8), `${largo.toFixed(1)} km`);
   if (movil) await p.screenshot({path: `${CAP}/${emb}_movil_punto.png`});
+  // «cómo atacarla»: punto de la barca + técnica que se muestra al llegar a esa posición
+  const atq = await p.evaluate(async ll => { await btAtaque(ll[0], ll[1], 'punta'); await new Promise(r => setTimeout(r, 300));
+    const a = window._atq, boat = a && a.boat && a.boat.length === 2 && a.boat.join() !== ll.join(), tec = !!(a && a.tec && /Cómo pescarlo/.test(a.tec.det));
+    btVerTecnica(); const panel = document.getElementById('atqPanel'), vis = panel && panel.style.display === 'block' && /lanza al/.test(panel.innerText) && /Cómo pescarlo/.test(panel.innerText);
+    if (panel) panel.style.display = 'none'; return { boat, tec, vis }; }, ll);
+  ok(E, 'cómo atacarla: posición de la barca + técnica al llegar', atq && atq.boat && atq.tec && atq.vis, JSON.stringify(atq));
   await p.evaluate(() => hideSel());
   // captura completa
   await p.evaluate(ll => { openCatch(ll); document.getElementById('cCol').value = 'Verde calabaza'; document.getElementById('cTec').value = 'Texas'; document.getElementById('cSave').click(); }, ll);

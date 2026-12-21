@@ -227,7 +227,7 @@ function pintaSitios(){
   $('hoyList').innerHTML = out.map((s,i)=>`<div class="site" data-i="${i}"><span class="r">${i+1}</span><div>${s.ico} <b>${esc(s.nom)}</b>${s.why.length?' · '+s.why.join(' · '):''}${s.tec?`<br><span class="tec2">${s.tec.linea}</span>`:''}${s._d!=null?`<br><span class="hint">a ${fmtD(s._d)}</span>`:''}</div></div>`).join('') || '<div class="hint">No hay sitios que encajen.</div>';
   hoyLayer.clearLayers();
   out.forEach((s,i)=>L.marker(s.ll,{icon:L.divIcon({className:'',html:`<div style="background:#00897b;color:#fff;border:2px solid #fff;border-radius:13px;width:26px;height:26px;line-height:22px;text-align:center;font:bold 13px system-ui;box-shadow:0 0 6px #000">⭐${i+1}</div>`,iconSize:[30,26],iconAnchor:[15,13]}),zIndexOffset:900})
-    .bindPopup(`<b>⭐ ${i+1}. ${s.ico} ${esc(s.nom)}</b><br>${s.why.join(' · ')}${s.tec?`<br>${s.tec.det}`:''}<br>${fmt(s.ll[0],s.ll[1])}`,{maxWidth:300}).addTo(hoyLayer));
+    .bindPopup(`<b>⭐ ${i+1}. ${s.ico} ${esc(s.nom)}</b><br>${s.why.join(' · ')}${s.tec?`<br>${s.tec.det}`:''}<br>${fmt(s.ll[0],s.ll[1])}<br><button class="atq" onclick="btAtaque(${s.ll[0]},${s.ll[1]},'${s.tipo}')">🎯 Cómo atacarla (dónde parar la barca)</button>`,{maxWidth:300}).addTo(hoyLayer));
 }
 $('hoyList').onclick=e=>{ const d=e.target.closest('[data-i]'); if(!d) return; const s=SITIOS[+d.dataset.i]; closeSheet(); hoyLayer.addTo(map); map.setView(s.ll,17); };
 $('hoyMap').onclick=()=>{ if(!SITIOS.length) return; hoyLayer.addTo(map); closeSheet(); map.fitBounds(SITIOS.map(s=>s.ll),{padding:[60,60],maxZoom:15}); };
@@ -298,20 +298,35 @@ async function ataque(ll){
     if (!best || s>best.s) best={b, s, p, prof}; }
   return {best, w, sol, prof0};
 }
-window.btAtaque = async (la,lo)=>{
+window.btAtaque = async (la,lo,tipo)=>{
   const ll=[+la,+lo], a=await ataque(ll); map.closePopup();
   if(!a || !a.best) return toast('No encuentro una posición con al menos 2 m de agua alrededor (pon el % del embalse).');
   ataqueLayer.clearLayers();
   L.polyline([a.best.p, ll],{color:'#ffd600',weight:3,dashArray:'6 6'}).addTo(ataqueLayer);
   L.marker(a.best.p,{icon:L.divIcon({className:'',html:'<div style="font-size:24px;filter:drop-shadow(0 0 3px #000)">🚤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(ataqueLayer);
-  const w=a.w, sol=a.sol;
-  const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~25 m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${dir8((a.best.b+180)%360)}</b>.`
+  const w=a.w, sol=a.sol, lanza=dir8((a.best.b+180)%360);
+  let tec=null; try{ tec = window.btTecnica ? btTecnica.para({tipo:tipo||'otro', ll, prof:a.prof0}, {fase:(typeof EST!=='undefined'&&EST)?EST.f:undefined}) : null; }catch(e){}
+  window._atq = {boat:a.best.p, struct:ll, bearing:a.best.b, lanza, tec};
+  const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~25 m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${lanza}</b>.`
     + (w&&w.v>=6 ? `<br>🌬 Viento del ${dir8(w.dir)} (${Math.round(w.v)} km/h): ${Math.abs(((a.best.b-w.dir+540)%360)-180)<60?'quedas a sotavento: el viento te aleja del sitio en vez de echarte encima; sujeta con el eléctrico o el ancla y lanza contra el viento con un señuelo pesado.':'te sujeta de costado; corrige con el eléctrico y no te dejes caer encima del sitio.'}` : '<br>🌬 Poco viento: acércate en silencio con el eléctrico.')
     + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: te pongo con el sol de cara o de lado para que tu sombra y la de la barca no caigan sobre el sitio${STKEY==='jd'?' (en agua clara espanta mucho)':''}. La sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>: lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
     + (a.prof0!=null ? `<br>La estructura está a ${n1(a.prof0)} m.` : '')
-    + `<br><button onclick="goTo(${a.best.p[0]},${a.best.p[1]},'Posición de ataque')">🧭 Llévame a la posición</button>`;
+    + `<br><button onclick="goTo(${a.best.p[0]},${a.best.p[1]},'Posición de ataque')">🧭 Llévame a la posición</button>`
+    + (tec ? ` <button onclick="btVerTecnica()">🎣 Cómo pescarla</button><br><span class="hint">Al llegar a la posición de la barca te enseño cómo pescarla.</span>` : '');
   L.popup({maxWidth:300}).setLatLng(ll).setContent(txt).openOn(map);
 };
+// panel con «cómo pescarla» que aparece al llegar a la posición de la barca
+function panelAtq(){ let el=document.getElementById('atqPanel'); if(el) return el;
+  el=document.createElement('div'); el.id='atqPanel';
+  el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:720;background:var(--panel,#0e2030);color:var(--fg,#e8f0f4);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px 14px;box-shadow:0 2px 18px #000b;display:none;max-height:58vh;overflow:auto;font-size:14px;line-height:1.45';
+  document.body.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch(e){}
+  return el; }
+function mostrarTecnica(a){ if(!a||!a.tec) return; const el=panelAtq();
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>📍 Ya estás en el punto · lanza al ${a.lanza}</b><button onclick="document.getElementById('atqPanel').style.display='none'" style="flex:none;padding:2px 9px">✕</button></div>${a.tec.det}`;
+  el.style.display='block'; el.scrollTop=0; }
+window.btVerTecnica = ()=>{ if(window._atq) mostrarTecnica(window._atq); };
+let _atqArr=null; setInterval(()=>{ const a=window._atq; if(!a||!a.boat||typeof lastFix==='undefined'||!lastFix) return;
+  if (distM(lastFix,a.boat)<20 && _atqArr!==a.boat.join(',')){ _atqArr=a.boat.join(','); mostrarTecnica(a); } }, 4000);
 map.on('popupopen', e=>{ const el=e.popup.getElement().querySelector('.leaflet-popup-content'); if(!el || el.querySelector('.atq') || /Cómo atacarla/.test(el.textContent)) return; const ll=e.popup.getLatLng();
   const d=document.createElement('div'); d.className='atq'; d.innerHTML=`<button onclick="btAtaque(${ll.lat},${ll.lng})">🎯 Cómo atacarla</button>`; el.appendChild(d); });
 if (typeof showSel==='function'){ const _ss=showSel; showSel=function(ll){ _ss(ll); const a=$('selActs'); if(a && !a.querySelector('.atq')){ const b=document.createElement('button'); b.className='atq'; b.textContent='🎯 Cómo atacarla'; b.onclick=()=>{ hideSel(); btAtaque(ll[0],ll[1]); }; a.appendChild(b); } }; }
