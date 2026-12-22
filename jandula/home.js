@@ -76,7 +76,7 @@ function zonaCard(R,z,n){
   return `<div class="hZona"><div class="hZtit"><span class="hBadge">🎯${n+1}</span><span>${n1(z.d)} m · agua ${agua}</span></div>`
     + (linea?`<div class="hTec">${linea}</div>`:'<div class="hTec">Abre 🎯 en el mapa para ver la técnica.</div>')
     + por
-    + `<button class="hGo" onclick="btHome.ir(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},${n+1})">🧭 Llévame a la zona ${n+1}</button></div>`;
+    + `<button class="hGo" onclick="btHome.ir(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},${n+1},'${(window.btTecnica?btTecnica.tipoZona(z):'otro')}')">🧭 Llévame al punto de la barca</button></div>`;
 }
 
 function botones(){
@@ -115,7 +115,7 @@ function sitioCard(s,n){
   return `<div class="hZona"><div class="hZtit"><span class="hBadge" style="background:#00897b;border-color:#fff">⭐${n+1}</span><span>${E((s.ico||'')+' '+(s.nom||'Sitio'))}</span></div>`
     + why
     + (linea?`<div class="hTec">${linea}</div>`:'')
-    + `<button class="hGo" onclick="btHome.ir(${s.ll[0].toFixed(6)},${s.ll[1].toFixed(6)},'${E((s.nom||'Sitio')).replace(/'/g,'')}')">🧭 Llévame a este sitio</button></div>`;
+    + `<button class="hGo" onclick="btHome.ir(${s.ll[0].toFixed(6)},${s.ll[1].toFixed(6)},'${E((s.nom||'Sitio')).replace(/'/g,'')}','${s.tipo||'otro'}')">🧭 Llévame al punto de la barca</button></div>`;
 }
 async function pintaSitios(){
   const cont = $('hSitios'); if (!cont) return;
@@ -130,7 +130,8 @@ async function pintaSitios(){
 
 window.btHome = {
   abrir, cerrar,
-  ir(lat,lon,etq){ cerrar(); const nombre = typeof etq==='number' ? 'Zona '+etq : (etq||'Destino'); try{ if (window.goTo) goTo(lat,lon,nombre); else map.setView([lat,lon],16); }catch(e){} },
+  ir(lat,lon,etq,tipo){ cerrar(); const nombre = typeof etq==='number' ? 'Zona '+etq : (etq||'Destino');
+    try{ if (window.btAtaqueIr) btAtaqueIr(lat,lon,tipo); else if (window.goTo) goTo(lat,lon,nombre); else map.setView([lat,lon],16); }catch(e){} },
   auto(on){ store.set(STKEY+'HomeOff', !on); try{ toast && toast(on?'La pantalla de hoy se abrirá al empezar.':'Hecho: la app abrirá directa al mapa. Toca 🎣 arriba para ver «Hoy» cuando quieras.', 6000); }catch(e){} render(); }
 };
 

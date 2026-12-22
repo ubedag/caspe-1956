@@ -125,7 +125,7 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'explica por qué recomienda cada técnica', Object.values(vo).every(x => x.det && x.por), vo.viento.por);
   ok(E, 'técnica distinta según la época y el tipo de sitio', var_.nFases >= 5 && var_.nSitios >= 4, `${var_.nFases} técnicas en 9 épocas · ${var_.nSitios} en 5 sitios`);
   // bache de post-freza: con peces guardando, finesse junto al nido en vez de reacción/superficie
-  const pf = await p.evaluate(() => { const o = {c: {v: 4, solAlt: 20, L: 0, tur: 0, dp6: 0}};
+  const pf = await p.evaluate(() => { const o = {c: {v: 6, solAlt: 25, L: 0, tur: 0, dp6: 0, dp24: 0, pres: 1015, cmd: 0, dTaire: 0, lluvia3: 0, noche: false, luna: 0.5}};
     const a = btTecnica.para({tipo: 'cola', prof: 2}, Object.assign({fase: 'Post-freza / principio de verano', t: 21, postFreza: true}, o));
     const b = btTecnica.para({tipo: 'cola', prof: 2}, Object.assign({fase: 'Post-freza / principio de verano', t: 21, postFreza: false}, o));
     return {pf: a.principal, por: /recién pasada la freza/.test(a.det), normal: b.principal}; });

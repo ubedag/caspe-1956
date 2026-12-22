@@ -298,15 +298,26 @@ async function ataque(ll){
     if (!best || s>best.s) best={b, s, p, prof}; }
   return {best, w, sol, prof0};
 }
-window.btAtaque = async (la,lo,tipo)=>{
-  const ll=[+la,+lo], a=await ataque(ll); map.closePopup();
-  if(!a || !a.best) return toast('No encuentro una posición con al menos 2 m de agua alrededor (pon el % del embalse).');
+async function montaAtaque(ll, tipo){
+  const a=await ataque(ll); if(!a || !a.best) return null;
   ataqueLayer.clearLayers();
   L.polyline([a.best.p, ll],{color:'#ffd600',weight:3,dashArray:'6 6'}).addTo(ataqueLayer);
   L.marker(a.best.p,{icon:L.divIcon({className:'',html:'<div style="font-size:24px;filter:drop-shadow(0 0 3px #000)">🚤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(ataqueLayer);
-  const w=a.w, sol=a.sol, lanza=dir8((a.best.b+180)%360);
   let tec=null; try{ tec = window.btTecnica ? btTecnica.para({tipo:tipo||'otro', ll, prof:a.prof0}, {fase:(typeof EST!=='undefined'&&EST)?EST.f:undefined}) : null; }catch(e){}
-  window._atq = {boat:a.best.p, struct:ll, bearing:a.best.b, lanza, tec};
+  window._atq = {boat:a.best.p, struct:ll, bearing:a.best.b, lanza:dir8((a.best.b+180)%360), tec};
+  return a;
+}
+// navegar DIRECTO al punto de la barca (desde la Home): al llegar salta solo el panel de cómo pescarla
+window.btAtaqueIr = async (la,lo,tipo)=>{
+  const ll=[+la,+lo]; map.closePopup(); const a=await montaAtaque(ll,tipo);
+  if(!a){ toast('Pon el % del embalse para calcular el punto de la barca; de momento te llevo al sitio.'); if(window.goTo) goTo(ll[0],ll[1],'Destino'); return; }
+  if(window.goTo) goTo(a.best.p[0],a.best.p[1],'Posición de ataque');
+  toast('Te llevo al punto de la barca 🚤; al llegar te enseño cómo pescarla', 6000);
+};
+window.btAtaque = async (la,lo,tipo)=>{
+  const ll=[+la,+lo]; map.closePopup(); const a=await montaAtaque(ll,tipo);
+  if(!a) return toast('No encuentro una posición con al menos 2 m de agua alrededor (pon el % del embalse).');
+  const w=a.w, sol=a.sol, lanza=window._atq.lanza, tec=window._atq.tec;
   const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~25 m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${lanza}</b>.`
     + (w&&w.v>=6 ? `<br>🌬 Viento del ${dir8(w.dir)} (${Math.round(w.v)} km/h): ${Math.abs(((a.best.b-w.dir+540)%360)-180)<60?'quedas a sotavento: el viento te aleja del sitio en vez de echarte encima; sujeta con el eléctrico o el ancla y lanza contra el viento con un señuelo pesado.':'te sujeta de costado; corrige con el eléctrico y no te dejes caer encima del sitio.'}` : '<br>🌬 Poco viento: acércate en silencio con el eléctrico.')
     + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: te pongo con el sol de cara o de lado para que tu sombra y la de la barca no caigan sobre el sitio${STKEY==='jd'?' (en agua clara espanta mucho)':''}. La sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>: lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
