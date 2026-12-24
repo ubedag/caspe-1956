@@ -14,7 +14,7 @@ wrap.innerHTML = `<div class="hint" id="mmInfo">Comprobando el mapa guardado…<
   <div class="row" style="margin-top:6px"><button id="mmChk">🔄 Comprobar</button><button id="mmDel">🗑 Borrar mapas descargados</button></div>`;
 box.appendChild(wrap);
 
-async function nEsperadas(){ try{ const l = await (await fetch('tiles.json',{cache:'no-store'})).json(); return l.length; }catch(e){ return null; } }
+async function nEsperadas(){ if (!navigator.onLine) return null; try{ const l = await (await fetch('tiles.json')).json(); return l.length; }catch(e){ return null; } }   // sin conexión no pide la red: el conteo de guardadas basta
 async function nGuardadas(){ try{ const c = await caches.open(CACHE); return (await c.keys()).length; }catch(e){ return 0; } }
 
 async function estado(){

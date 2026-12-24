@@ -319,6 +319,21 @@ async function sinConexion(emb, ruta, puerto) {
     ok(E, 'agua caliente/fría y zonas 🎯 sin conexión', term && term.n > 0, term ? `${term.n} zonas · ${term.f}` : await p.$eval('#tmInfo', e => e.innerText));
     ok(E, 'dónde pescar hoy ⭐ sin conexión', await p.evaluate(() => { btDebug2.pintaSitios(); return btDebug2.SITIOS().length > 0; }));
     ok(E, 'leyenda sin conexión', await p.evaluate(() => document.querySelectorAll('#leyenda .lgF').length > 50));
+    // funciones nuevas sin conexión (solo con GPS): técnica recomendada, Home, cómo atacar y gestor de mapas
+    const sn = await p.evaluate(async pt => { const r = {};
+      btDebug2.pintaSitios(); const S = btDebug2.SITIOS(); r.tecnica = !!(S[0] && S[0].tec && /🎣/.test(S[0].tec.linea));
+      try { window.btHome && btHome.abrir(); await new Promise(x => setTimeout(x, 2500)); } catch (e) {}
+      r.home = !!(document.getElementById('btHome') && document.getElementById('btHome').classList.contains('on') && document.querySelectorAll('#btHome .hChip').length >= 2);
+      try { window.btHome && btHome.cerrar(); } catch (e) {}
+      try { await btAtaque(pt[0], pt[1], 'punta'); await new Promise(x => setTimeout(x, 400)); } catch (e) {}
+      r.ataque = !!(window._atq && window._atq.boat && window._atq.tec && /Cómo pescarlo/.test(window._atq.tec.det));
+      try { openSheet('mas'); document.getElementById('mmChk').click(); await new Promise(x => setTimeout(x, 2500)); } catch (e) {}
+      r.mapas = /im[áa]genes/.test((document.getElementById('mmInfo') || {}).innerText || '');
+      return r; }, DATOS.puntos[emb]);
+    ok(E, 'técnica recomendada sin conexión', sn.tecnica, JSON.stringify(sn));
+    ok(E, 'Home «dónde pescar hoy» sin conexión', sn.home, JSON.stringify(sn));
+    ok(E, 'cómo atacar (punto de barca + técnica) sin conexión', sn.ataque, JSON.stringify(sn));
+    ok(E, 'gestor de mapas lee lo guardado sin conexión', sn.mapas, JSON.stringify(sn));
     const nav = await p.evaluate(async pt => { goTo(pt[0], pt[1], 'Prueba'); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('navBox').innerText; }, DATOS.puntos[emb]);
     ok(E, 'ir en barca sin conexión', /\d\s?(m|km)\b/.test(nav) && !/Sin ruta/.test(nav), nav);
     const tc = await p.evaluate(async () => { const n = catches.length; document.getElementById('fishBtn').click(); await new Promise(r => setTimeout(r, 800));
