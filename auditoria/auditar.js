@@ -156,9 +156,13 @@ async function app(browser, emb, ruta, movil) {
     btVerTecnica(); await new Promise(r => setTimeout(r, 300));
     const vis = panel && panel.style.display === 'block' && /lanza al/.test(panel.innerText) && /Cómo pescarlo/.test(panel.innerText);
     const popupCerrado = !document.querySelector('.leaflet-popup');      // al mostrar la técnica, el popup se cierra
-    if (panel) panel.style.display = 'none'; return { boat, tec, vis, panelAntes, panelOculto, popupAtaque, popupCerrado }; }, ll);
+    // legibilidad: el texto del panel debe contrastar con su fondo (no invisible como con el bug de var(--fg))
+    const lum = c => { const m = (c.match(/\d+/g) || [0, 0, 0]).map(Number), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+    let contraste = 0; try { const cs = getComputedStyle(panel), Lt = lum(cs.color), Lb = lum(cs.backgroundColor); contraste = (Math.max(Lt, Lb) + 0.05) / (Math.min(Lt, Lb) + 0.05); } catch (e) {}
+    if (panel) panel.style.display = 'none'; return { boat, tec, vis, panelAntes, panelOculto, popupAtaque, popupCerrado, contraste: Math.round(contraste * 10) / 10 }; }, ll);
   ok(E, 'cómo atacarla: posición de la barca + técnica al llegar', atq && atq.boat && atq.tec && atq.vis, JSON.stringify(atq));
   ok(E, 'cómo atacarla: el popup y el panel nunca se solapan (uno a la vez)', atq && atq.panelAntes && atq.panelOculto && atq.popupAtaque && atq.popupCerrado, JSON.stringify(atq));
+  ok(E, 'cómo pescarla: el texto del panel se lee (buen contraste)', atq && atq.contraste >= 4.5, `contraste ${atq && atq.contraste}`);
   await p.evaluate(() => hideSel());
   // captura completa
   await p.evaluate(ll => { openCatch(ll); document.getElementById('cCol').value = 'Verde calabaza'; document.getElementById('cTec').value = 'Texas'; document.getElementById('cSave').click(); }, ll);

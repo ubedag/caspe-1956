@@ -330,7 +330,7 @@ window.btAtaque = async (la,lo,tipo)=>{
 // panel con «cómo pescarla» que aparece al llegar a la posición de la barca
 function panelAtq(){ let el=document.getElementById('atqPanel'); if(el) return el;
   el=document.createElement('div'); el.id='atqPanel';
-  el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:1150;background:var(--panel,#0e2030);color:var(--fg,#e8f0f4);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px 14px;box-shadow:0 4px 22px #000b;display:none;max-height:46vh;overflow:auto;font-size:14px;line-height:1.45';
+  el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:1150;background:var(--panel,#0e2030);color:var(--text,#1b2430);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px 14px;box-shadow:0 4px 22px #000b;display:none;max-height:46vh;overflow:auto;font-size:14px;line-height:1.45';
   document.body.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch(e){}
   return el; }
 function mostrarTecnica(a){ if(!a||!a.tec) return; try{ map.closePopup(); document.querySelectorAll('.leaflet-popup').forEach(e=>e.remove()); }catch(e){}   // una cosa a la vez: al mostrar cómo pescarla, se cierra el popup de «cómo atacarla»

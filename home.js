@@ -14,7 +14,7 @@ const DIR8 = d => ['N','NE','E','SE','S','SO','O','NO'][Math.round(((d||0)%360)/
 
 // ---------- estilos ----------
 const css = document.createElement('style');
-css.textContent = `#btHome{position:fixed;inset:0;z-index:1200;background:var(--bg,#061018);color:var(--fg,#e8f0f4);
+css.textContent = `#btHome{position:fixed;inset:0;z-index:1200;background:var(--bg,#061018);color:var(--text,#1b2430);
   overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:max(14px,env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}
 #btHome.on{display:block}
 #btHome .hWrap{max-width:560px;margin:0 auto}
