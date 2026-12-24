@@ -300,6 +300,7 @@ async function ataque(ll){
 }
 async function montaAtaque(ll, tipo){
   const a=await ataque(ll); if(!a || !a.best) return null;
+  { const pe=document.getElementById('atqPanel'); if(pe) pe.style.display='none'; }   // al pedir «cómo atacarla» no debe quedar el panel de técnica anterior
   ataqueLayer.clearLayers();
   L.polyline([a.best.p, ll],{color:'#ffd600',weight:3,dashArray:'6 6'}).addTo(ataqueLayer);
   L.marker(a.best.p,{icon:L.divIcon({className:'',html:'<div style="font-size:24px;filter:drop-shadow(0 0 3px #000)">🚤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(ataqueLayer);
@@ -329,10 +330,11 @@ window.btAtaque = async (la,lo,tipo)=>{
 // panel con «cómo pescarla» que aparece al llegar a la posición de la barca
 function panelAtq(){ let el=document.getElementById('atqPanel'); if(el) return el;
   el=document.createElement('div'); el.id='atqPanel';
-  el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:720;background:var(--panel,#0e2030);color:var(--fg,#e8f0f4);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px 14px;box-shadow:0 2px 18px #000b;display:none;max-height:58vh;overflow:auto;font-size:14px;line-height:1.45';
+  el.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:1150;background:var(--panel,#0e2030);color:var(--fg,#e8f0f4);border:1px solid var(--border,#1d3545);border-radius:14px;padding:12px 14px;box-shadow:0 4px 22px #000b;display:none;max-height:46vh;overflow:auto;font-size:14px;line-height:1.45';
   document.body.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch(e){}
   return el; }
-function mostrarTecnica(a){ if(!a||!a.tec) return; const el=panelAtq();
+function mostrarTecnica(a){ if(!a||!a.tec) return; try{ map.closePopup(); document.querySelectorAll('.leaflet-popup').forEach(e=>e.remove()); }catch(e){}   // una cosa a la vez: al mostrar cómo pescarla, se cierra el popup de «cómo atacarla»
+  const el=panelAtq();
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>📍 Ya estás en el punto · lanza al ${a.lanza}</b><button onclick="document.getElementById('atqPanel').style.display='none'" style="flex:none;padding:2px 9px">✕</button></div>${a.tec.det}`;
   el.style.display='block'; el.scrollTop=0; }
 window.btVerTecnica = ()=>{ if(window._atq) mostrarTecnica(window._atq); };
