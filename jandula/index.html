@@ -272,7 +272,7 @@ input[type=range]{width:100%}
   </div>
 <div class="sec" data-g="mas"><h2>Guardar para usar sin conexión</h2>
   <div id="dlBox">
-    <div class="row"><button id="dlAll" class="primary">⬇ Descargar todo (≈140 MB)</button></div>
+    <div class="row"><button id="dlAll" class="primary">⬇ Descargar todo (≈150 MB)</button></div>
     <progress id="dlProg" value="0" max="1" style="width:100%;display:none"></progress>
     <p class="hint" id="dlInfo">Hazlo con wifi antes de salir. Guarda las dos fotos de todo el embalse en el móvil.</p>
   </div>
@@ -481,8 +481,19 @@ function updMtn(){
   document.getElementById('mtnV').textContent = opMtn.value+'%';
   if (mtnL){ map.removeLayer(mtnL); mtnL = null; }
   if (!showMtn.checked) return;
-  mtnL = L.tileLayer.wms('https://www.ign.es/wms/primera-edicion-mtn', {layers:mtnLay.value, format:'image/png', transparent:true, pane:'mtn', maxZoom:19, opacity:opMtn.value/100, attribution:'Primera edición MTN © IGN'}).addTo(map);
-  if (!navigator.onLine) toast('Sin conexión: solo verás las zonas del mapa antiguo que ya hayas abierto antes.');
+  mtnL = capaIgn('mtn', mtnLay.value, {pane:'mtn', opacity:opMtn.value/100}).addTo(map);
+  if (!navigator.onLine && !ignGuardada('mtn', mtnLay.value)) toast('Este mapa antiguo no está guardado en el móvil. Con wifi, pulsa «Descargar todo».');
+}
+// Capas del IGN que se pueden guardar para usarlas sin conexión (las guarda offline.js; zooms 12 a zg sobre el embalse)
+function ignGuardada(tipo, capa){ return !!store.get(STKEY+'IgnG', {})[tipo+'/'+capa]; }
+function capaIgn(tipo, capa, o){
+  const T = {mtn:{u:'https://www.ign.es/wms/primera-edicion-mtn', zg:15, a:'Primera edición MTN © IGN', p:{}}, foto:{u:'https://www.ign.es/wms/pnoa-historico', zg:16, a:'© IGN', p:{version:'1.3.0'}}}[tipo];
+  const g = ignGuardada(tipo, capa), l = L.tileLayer.wms(T.u, {layers:capa, format:'image/jpeg', ...T.p, maxZoom:19, attribution:T.a, ...o});
+  const guardado = ()=>{ l.options.maxNativeZoom = T.zg; l.options.minNativeZoom = 12; };
+  l.zg = T.zg; if (g && !navigator.onLine) guardado();
+  // con cobertura mala el móvil dice que hay conexión: si fallan las imágenes, se pasa a las guardadas
+  let ya = false; l.on('tileerror', ()=>{ if (!g || ya || l.options.maxNativeZoom===T.zg) return; ya = true; guardado(); setTimeout(()=>{ if (l._map){ const m=l._map; m.removeLayer(l); l.addTo(m); } }, 200); });
+  return l;
 }
 showMtn.onchange = updMtn; mtnLay.onchange = updMtn; opMtn.oninput = ()=>{ document.getElementById('mtnV').textContent = opMtn.value+'%'; store.set(STKEY+'MtnOp', +opMtn.value); if (mtnL) mtnL.setOpacity(opMtn.value/100); };
 
@@ -657,8 +668,8 @@ const cotaIn = document.getElementById('cotaIn');
 const pctFromCota = h => 100*Math.pow(Math.max(0,Math.min(1,(h-CV.H0)/(CV.L-CV.H0))), CV.k);
 cotaIn.oninput = ()=>{ const h = parseFloat(String(cotaIn.value).replace(',','.')); if (isNaN(h)) return; pctIn.value = +pctFromCota(h).toFixed(2); drawLevel(); };
 document.getElementById('lvlSrc').innerHTML = STKEY==='jd'
-  ? 'Cota de hoy: <a href="https://www.chguadalquivir.es/saih/Informes/Situacion_Historica_Embalses.pdf" target="_blank" rel="noopener">SAIH Guadalquivir</a> (fila Jándula)'
-  : 'Cota de hoy: <a href="https://www.saihebro.com" target="_blank" rel="noopener">SAIH Ebro</a> (Mequinenza)';
+  ? '<span class="soloRed">Cota de hoy: <a href="https://www.chguadalquivir.es/saih/Informes/Situacion_Historica_Embalses.pdf" target="_blank" rel="noopener">SAIH Guadalquivir</a> (fila Jándula)</span>'
+  : '<span class="soloRed">Cota de hoy: <a href="https://www.saihebro.com" target="_blank" rel="noopener">SAIH Ebro</a> (Mequinenza)</span>';
 pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = ()=>{ cotaIn.value=''; drawLevel(); }; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
 
 // ---------- Sitios de pesca calculados (sin IA) ----------
@@ -748,12 +759,23 @@ async function drawWx(){
     const p=h.pressure_msl, tr=p[p.length-1]-p[0];
     el.innerHTML = `Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`+
       `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px"><tr><th>h</th><th>Viento km/h (racha)</th><th>hPa</th><th>T</th><th>Nub.</th><th>mm</th></tr>${rows.join('')}</table>`+
-      `<div class="hint">Previsión de Open-Meteo para el centro del embalse${j._cache?' (guardada, sin conexión)':''}.</div>`;
+      `<div class="hint">Previsión de Open-Meteo para el centro del embalse${j._cache?` (guardada${j._t?' el '+new Date(j._t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}; no necesita conexión)`:''}.</div>`;
   };
+  // primero lo guardado (el día suelto o la previsión de 16 días, lo más reciente): se ve al momento aunque no haya cobertura
+  const dia=wxDate.value, suelto=store.get(key,null), larga=wxGuardada(dia), g=(suelto&&larga) ? ((larga._t||0)>(suelto._t||0)?larga:suelto) : (suelto||larga);
+  if (g){ g._cache=true; show(g); }
+  if (!navigator.onLine){ if (!g) el.textContent='No hay previsión guardada para ese día (se guardan 16 días cada vez que abres la app con conexión). El sol y la luna sí funcionan.'; return; }
   try{
     const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,precipitation&wind_speed_unit=kmh&timezone=Europe%2FMadrid&start_date=${wxDate.value}&end_date=${wxDate.value}`;
-    const r=await fetch(u); if(!r.ok) throw new Error(r.status); const j=await r.json(); store.set(key,j); show(j);
-  }catch(e){ const c=store.get(key,null); if(c){c._cache=true; show(c);} else el.textContent='Sin conexión: el viento y la presión necesitan internet (el sol y la luna funcionan siempre).'; }
+    const r=await fetch(u); if(!r.ok) throw new Error(r.status); const j=await r.json(); j._t=Date.now(); store.set(key,j); if (wxDate.value===dia) show(j);
+  }catch(e){ if (!g && wxDate.value===dia) el.textContent='No se pudo descargar la previsión de ese día y no hay ninguna guardada. El sol y la luna sí funcionan.'; }
+}
+// un día de la previsión de 16 días guardada en el móvil
+function wxGuardada(dia){
+  const j=store.get(STKEY+'wx2',null), h=j&&j.hourly; if (!h || !h.temperature_2m || !h.precipitation) return null;
+  const a=h.time.findIndex(t=>t.startsWith(dia)); if (a<0) return null; let b=a; while (b<h.time.length && h.time[b].startsWith(dia)) b++;
+  const o={}; for (const k in h) o[k]=h[k].slice(a,b);
+  return o.pressure_msl.some(v=>v==null) || o.wind_speed_10m.some(v=>v==null) ? null : {hourly:o, _t:j._t};
 }
 wxDate.onchange = ()=>{ drawSunMoon(); drawWx(); }; document.getElementById('wxGo').onclick = ()=>{ drawSunMoon(); drawWx(); };
 drawSunMoon(); drawWx();
@@ -1109,7 +1131,7 @@ document.getElementById('bkLoad').onchange = e=>{
   }).catch(()=>alert('No se pudo leer la copia.'));
 };
 
-// ---------- Fotos de otros años (IGN, con internet) ----------
+// ---------- Fotos de otros años (IGN; se pueden guardar para usarlas sin conexión) ----------
 const YEARS = ['AMS_1956-1957','Interministerial_1973-1986','Nacional_1981-1986','OLISTAT','SIGPAC','PNOA2004','PNOA2005','PNOA2006','PNOA2007','PNOA2008','PNOA2009','PNOA2010','PNOA2011','PNOA2012','PNOA2013','PNOA2014','PNOA2015','PNOA2016','PNOA2017','PNOA2018','PNOA2019','PNOA2020','PNOA2021','PNOA2022','PNOA2023','PNOA2024'];
 const yearSel=document.getElementById('yearSel');
 YEARS.forEach(y=>yearSel.insertAdjacentHTML('beforeend',`<option value="${y}">${y.replace('AMS_','Vuelo Americano ').replace('_',' ')}</option>`));
@@ -1118,8 +1140,8 @@ yearSel.onchange=()=>{
   if (yearLayer){ map.removeLayer(yearLayer); yearLayer=null; }
   if (!yearSel.value){ hist.addTo(map); return; }
   map.removeLayer(hist);
-  yearLayer=L.tileLayer.wms('https://www.ign.es/wms/pnoa-historico',{layers:yearSel.value,format:'image/jpeg',version:'1.3.0',pane:'hist',maxZoom:19,attribution:'© IGN'}).addTo(map);
-  if (!navigator.onLine) toast('Sin conexión: los otros años necesitan internet.');
+  yearLayer=capaIgn('foto', yearSel.value, {pane:'hist'}).addTo(map);
+  if (!navigator.onLine && !ignGuardada('foto', yearSel.value)) toast('Esa foto no está guardada en el móvil: guárdala con wifi antes de salir.');
 };
 
 // ---------- Mi barco (icono con rumbo) ----------
@@ -1430,6 +1452,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 })();
 </script>
 <script src="nativo.js"></script>
+<script src="clima.js"></script>
 <script src="extras.js"></script>
 <script src="tecnica.js"></script>
 <script src="extras2.js"></script>
@@ -1440,5 +1463,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 <script src="home.js"></script>
 <script src="mapas.js"></script>
 <script src="tiempo.js"></script>
+<script src="offline.js"></script>
 </body>
 </html>

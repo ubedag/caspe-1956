@@ -2,9 +2,9 @@
    Uso:  python3 auditoria/simulado.py   (una vez)   y luego   node auditoria/auditar.js
    Arranca un servidor local, abre las dos apps en tamaño móvil y de ordenador con datos simulados
    (tiempo, clima, satélite, sonda) y comprueba cada función. Al final, «Descargar todo» y la app SIN CONEXIÓN
-   (servidor apagado): mapas, zonas, 3D, navegación, capturas… (SIN_OFFLINE=1 la salta; SOLO_OFFLINE=1 hace solo esa). Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
+   (servidor apagado): mapas, zonas, 3D, navegación, capturas… (SIN_OFFLINE=1 la salta; SOLO_OFFLINE=1 hace solo esa; EMB=caspe|jandula hace solo ese embalse; REAL=1 usa los servidores de verdad del IGN y del satélite en la prueba sin conexión). Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), {spawn} = require('child_process');
-const RAIZ = path.resolve(__dirname, '..'), SIM = path.join(__dirname, '.simulado'), CAP = path.join(__dirname, 'capturas'), PORT = 8790;
+const RAIZ = path.resolve(__dirname, '..'), SIM = path.join(__dirname, '.simulado'), CAP = path.join(__dirname, 'capturas'), PORT = +(process.env.PUERTO || 8790);
 if (!fs.existsSync(SIM + '/datos.json')) { console.error('Primero: python3 auditoria/simulado.py'); process.exit(2); }
 const DATOS = JSON.parse(fs.readFileSync(SIM + '/datos.json')); fs.mkdirSync(CAP, {recursive: true});
 const informe = []; let fallos = 0, oks = 0;
@@ -18,9 +18,12 @@ function meteo(url) {
   const daily = {time: []}, hourly = {time: []}; dv.forEach(k => daily[k] = []); hv.forEach(k => hourly[k] = []);
   for (let i = 0; i < nd; i++) { const t = d0.getTime() + i * 864e5; daily.time.push(iso(t).slice(0, 10));
     dv.forEach(k => daily[k].push(k.includes('precip') ? (i % 6 === 0 ? 4 : 0) : k.includes('direction') ? 315 : k.includes('sunrise') || k.includes('sunset') ? iso(t + 8 * 3600e3) : 10)); }
-  for (let i = 0; i < nd * 24; i++) { const t = d0.getTime() + i * 3600e3, manana = (i >= (nd - 1) * 24 + 6 && i < (nd - 1) * 24 + 10); hourly.time.push(iso(t));
+  for (let i = 0; i < nd * 24; i++) { const t = d0.getTime() + i * 3600e3, manana = (i >= (past + 1) * 24 + 6 && i < (past + 1) * 24 + 10); hourly.time.push(iso(t));
     hv.forEach(k => hourly[k].push(k === 'visibility' ? (manana ? 300 : 20000) : k === 'relative_humidity_2m' ? (manana ? 99 : 70) : k === 'dew_point_2m' ? (manana ? 7 : 3) : k === 'temperature_2m' ? 8
       : k.includes('direction') ? 315 : k.includes('cloud') ? 20 : k.includes('pressure') ? 1018 : k.includes('precip') || k.includes('cape') ? 0 : k.includes('code') ? 1 : 12)); }
+  // comparación de modelos: Open-Meteo añade el nombre del modelo a cada variable
+  const ms = (u.searchParams.get('models') || '').split(',').filter(Boolean);
+  if (ms.length) { for (const k of dv) { ms.forEach((m, n) => { daily[k + '_' + m] = daily[k].map((v, i) => k === 'wind_speed_10m_max' ? v + (i === 2 ? n * 15 : n) : v); }); delete daily[k]; } }
   return {daily, hourly, latitude: 41, longitude: 0};
 }
 function archivo(url) { const u = new URL(url), a = new Date(u.searchParams.get('start_date')), b = new Date(u.searchParams.get('end_date'));
@@ -63,6 +66,10 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'ritmo del nivel', /cm\/día/.test(await T('#rit3')), await T('#rit3'));
   ok(E, 'humedad y niebla', /humedad/.test(await T('#nb3')) && /Niebla probable/.test(await T('#nb3')), await T('#nb3'));
   ok(E, 'viento típico del mes', /Lo normal/.test(await T('#vt3')), await T('#vt3'));
+  ok(E, 'AEMET dentro de la app', await esp(() => document.querySelectorAll('#ofAemet tr').length > 2, 15000), await T('#ofAemet'));
+  ok(E, 'comparación de modelos dentro de la app', await esp(() => document.querySelectorAll('#ofMod tr').length > 2 && /no coinciden/.test(document.getElementById('ofMod').textContent), 15000), await T('#ofMod'));
+  ok(E, 'apagar el mapa térmico no apaga la alarma de tormenta', await p.evaluate(() => { const a = document.getElementById('tmOn'), t = document.getElementById('torOn'), v = a.checked; a.checked = false; a.dispatchEvent(new Event('change'));
+    const r = t.checked && store.get(STKEY + 'TormOn', true) === true && document.querySelectorAll('#tmOn').length === 1 && document.querySelectorAll('#tmInfo').length === 1; a.checked = v; a.dispatchEvent(new Event('change')); return r; }));
   // enlaces a las fuentes de meteo del usuario (AEMET/Windy/Meteoblue/Weather.com), centrados en el embalse
   const met = await p.evaluate(() => { const hrefs = [...document.querySelectorAll('.sec[data-g="tiempo"] a[href^="http"]')].map(a => a.href);
     const has = s => hrefs.some(h => h.includes(s));
@@ -290,8 +297,22 @@ async function sinConexion(emb, ruta, puerto) {
     geolocation: {latitude: DATOS.puntos[emb][0], longitude: DATOS.puntos[emb][1]}, permissions: ['geolocation']});
   const base = `http://localhost:${puerto}/`, carpeta = ruta.includes('/') ? ruta.slice(0, ruta.lastIndexOf('/') + 1) : '';
   const errs = [], fallidas = new Set();
+  // servicios externos simulados (REAL=1 usa los de verdad del IGN y del satélite)
+  await ctx.route(/\/\/api\.open-meteo\.com/, r => r.fulfill({json: meteo(r.request().url())}));
+  await ctx.route(/archive-api\.open-meteo\.com/, r => r.fulfill({json: archivo(r.request().url())}));
+  if (!process.env.REAL) {
+    const png = {path: SIM + '/color.png', contentType: 'image/png', headers: {'access-control-allow-origin': '*'}};
+    await ctx.route(/ign\.es/, r => r.fulfill(png));
+    await ctx.route(/planetarycomputer.*stac.*search/, r => r.fulfill({headers: {'access-control-allow-origin': '*'}, json: {features: [{id: 'S2_PRUEBA', properties: {datetime: '2026-12-08T11:00:00Z', 'eo:cloud_cover': 5}}]}}));
+    await ctx.route(/planetarycomputer.*tiles/, r => { const u = r.request().url(), m = u.match(/\/(\d+)\/(\d+)\/(\d+)@1x/), f = `${SIM}/sat/${emb}/${m[1]}/${m[2]}/${m[3]}.png`;
+      r.fulfill(u.includes('B03-B08') && fs.existsSync(f) ? {...png, path: f} : u.includes('B03-B08') ? {status: 404, headers: png.headers} : png); });
+  }
   try {
     const p = await ctx.newPage();
+    p.on('dialog', d => d.accept());
+    // «dentro de unos días»: la prueba sin red se repite con el reloj adelantado
+    await p.addInitScript(() => { const x = +(localStorage.getItem('__dias') || 0) * 864e5; if (!x) return; const D = Date, F = function (...a) { return new.target ? (a.length ? new D(...a) : new D(D.now() + x)) : new D(D.now() + x).toString(); };
+      F.prototype = D.prototype; F.now = () => D.now() + x; F.UTC = D.UTC; F.parse = D.parse; window.Date = F; });
     await p.addInitScript(() => { try { localStorage.setItem('cxHomeOff', 'true'); localStorage.setItem('jdHomeOff', 'true'); } catch (e) {} });
     p.on('pageerror', e => errs.push(e.message));
     // 1. con conexión: abrir, que se instale el service worker, y «Descargar todo»
@@ -303,11 +324,17 @@ async function sinConexion(emb, ruta, puerto) {
     await p.waitForFunction(() => /Todo descargado|Terminado con|Error al descargar/.test(document.getElementById('dlInfo').innerText), null, {timeout: 2400000});
     const dl = await p.$eval('#dlInfo', e => e.innerText);
     ok(E, '«Descargar todo» termina sin fallos', /Todo descargado/.test(dl), `${dl} · ${Math.round((Date.now() - t0) / 1000)} s`);
+    await p.waitForFunction(() => !document.getElementById('dlAll').disabled, null, {timeout: 1800000});
+    const lis = await p.evaluate(async () => ({R: await btOffline.estado(), info: document.getElementById('ofInfo').innerText}));
+    ok(E, '«Descargar todo» deja lista también la previsión, AEMET, mapas antiguos y satélite', lis.R.length >= 6 && lis.R.every(x => x.ok), lis.R.map(x => (x.ok ? '✓ ' : '✗ ') + x.t).join(' | ') + ' ' + lis.info);
+    // una foto de otro año guardada
+    await p.evaluate(() => btOffline.fotos(['PNOA2015']));
+    ok(E, 'guardar la foto de otro año', await p.evaluate(() => ignGuardada('foto', 'PNOA2015')), await p.$eval('#ofFotoI', e => e.innerText));
     // todo lo de tiles.json y los archivos de la app, de verdad en la caché
     const falta = await p.evaluate(async () => {
       const L_ = await (await fetch('tiles.json')).json(), f = [];
       for (const u of L_) if (!(await caches.match(new URL(u, location.href).href))) f.push(u);
-      const nucleo = ['index.html', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'leyenda.js', 'vista3d.js', 'detecciones.js', 'lib/leaflet.js', 'lib/three.module.min.js', 'lib/OrbitControls.js', 'tiles.json', 'manifest.json'];
+      const nucleo = ['index.html', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'leyenda.js', 'tecnica.js', 'copia.js', 'home.js', 'mapas.js', 'tiempo.js', 'offline.js', 'clima.js', 'vista3d.js', 'detecciones.js', 'lib/leaflet.js', 'lib/three.module.min.js', 'lib/OrbitControls.js', 'tiles.json', 'manifest.json'];
       for (const u of nucleo) if (!(await caches.match(new URL(u, location.href).href, {ignoreSearch: true}))) f.push(u);
       return {n: L_.length, f}; });
     ok(E, 'todas las imágenes y archivos guardados en el móvil', !falta.f.length, falta.f.length ? `faltan ${falta.f.length}: ${falta.f.slice(0, 5).join(', ')}` : `${falta.n} imágenes + la app`);
@@ -353,6 +380,29 @@ async function sinConexion(emb, ruta, puerto) {
     ok(E, 'Home «dónde pescar hoy» sin conexión', sn.home, JSON.stringify(sn));
     ok(E, 'cómo atacar (punto de barca + técnica) sin conexión', sn.ataque, JSON.stringify(sn));
     ok(E, 'gestor de mapas lee lo guardado sin conexión', sn.mapas, JSON.stringify(sn));
+    // lo que antes necesitaba conexión: capas externas guardadas, a varios zooms
+    const capa = async (nombre, pon, quita, clase) => { for (const z of [13, 15, 17]) {
+      const r = await p.evaluate(async ({pt, z, pon, clase}) => { map.setView(pt, z, {animate: false}); await new Function('return (async()=>{' + pon + '})()')(); await new Promise(x => setTimeout(x, 3000));
+        const R0 = map.getContainer().getBoundingClientRect(), T = [...document.querySelectorAll(clase)].filter(t => { const b = t.getBoundingClientRect(); return b.right > R0.left && b.left < R0.right && b.bottom > R0.top && b.top < R0.bottom; });
+        const con = t => { if (t.tagName === 'IMG') return t.complete && t.naturalWidth > 0; const d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data; for (let i = 3; i < d.length; i += 4 * 31) if (d[i]) return true; return false; };
+        const c = map.latLngToContainerPoint(pt), cen = T.filter(t => { const b = t.getBoundingClientRect(); return b.left <= R0.left + c.x && b.right >= R0.left + c.x && b.top <= R0.top + c.y && b.bottom >= R0.top + c.y; });
+        return {n: T.length, ok: T.filter(con).length, centro: cen.some(con)}; }, {pt: DATOS.puntos[emb], z, pon, clase});
+      ok(E, `${nombre} sin conexión (zoom ${z})`, r.centro && r.ok > 0, `${r.ok} de ${r.n} imágenes`); await p.evaluate(q => new Function(q)(), quita); } };
+    await capa('mapa antiguo del IGN', 'showMtn.checked=true; updMtn();', 'showMtn.checked=false; updMtn();', '.leaflet-mtn-pane img.leaflet-tile');
+    await capa('foto de otro año', "yearSel.value='PNOA2015'; yearSel.onchange();", "yearSel.value=''; yearSel.onchange();", '.leaflet-hist-pane img.leaflet-tile');
+    await capa('claridad del agua (satélite)', "await document.getElementById('satTur').onclick();", "document.getElementById('satOff').click();", '.leaflet-bt3-pane canvas.leaflet-tile');
+    await capa('agua fría y caliente (satélite)', "await document.getElementById('satTmp').onclick();", "document.getElementById('satOff').click();", '.leaflet-bt3-pane canvas.leaflet-tile');
+    await p.evaluate(() => document.getElementById('satNiv').onclick());
+    ok(E, 'nivel por satélite guardado', /cota ≈/.test(await p.$eval('#satNivInfo', e => e.innerText)), await p.$eval('#satNivInfo', e => e.innerText));
+    ok(E, 'sin conexión no se ofrece nada que no funcione', await p.evaluate(() => { openSheet('tiempo'); const v = [...document.querySelectorAll('#side a[href^="http"]')].filter(a => { let e = a; while (e && e.id !== 'side') { if (e.classList.contains('soloRed') && getComputedStyle(e).display === 'none') return false; e = e.parentElement; } return true; });
+      const y = [...yearSel.options].filter(o => o.value && !o.disabled).map(o => o.value); closeSheet(); return v.length === 0 && y.join() === 'PNOA2015'; }));
+    // tres días después, todavía sin conexión: la previsión guardada sigue cubriendo el día
+    await p.evaluate(() => localStorage.setItem('__dias', '3')); await p.reload({waitUntil: 'load', timeout: 120000}); await p.waitForTimeout(7000);
+    const d3 = await p.evaluate(async () => { const T = q => document.querySelector(q).innerText; try { btHome.abrir(); } catch (e) {} await new Promise(r => setTimeout(r, 1500)); const home = T('#btHome'); btHome.cerrar(); btTecnica._reset && btTecnica._reset();
+      const c = btTecnica.ahora(); return {wx: /hPa/.test(T('#wx')) && document.querySelectorAll('#wx tr').length > 5, viento: /km\/h/.test(home), aemet: document.querySelectorAll('#ofAemet tr').length > 2, mod: document.querySelectorAll('#ofMod tr').length > 2 && /no coinciden|coinciden/.test(T('#ofMod')),
+        niebla: /humedad/.test(T('#nb3')), tipico: /Lo normal/.test(T('#vt3')), tormenta: /(Próximas 3 h|Aviso).*Es de hace 3 días/s.test(T('#torInfo')), motor: c.v != null && c.pres != null && c.nub != null, fecha: diaLocal()}; });
+    for (const [k, n] of [['wx', 'previsión por horas'], ['viento', 'viento en la Home'], ['aemet', 'AEMET'], ['mod', 'comparación de modelos'], ['niebla', 'humedad y niebla'], ['tipico', 'viento típico'], ['tormenta', 'alarma de tormenta'], ['motor', 'motor de técnicas con viento, presión y nubes']]) ok(E, `3 días después sin conexión: ${n}`, d3[k], JSON.stringify(d3));
+    await p.evaluate(() => { openSheet('tiempo'); }); await p.waitForTimeout(500); await p.screenshot({path: `${CAP}/${emb}_sin_red_tiempo.png`}); await p.evaluate(() => closeSheet());
     const nav = await p.evaluate(async pt => { goTo(pt[0], pt[1], 'Prueba'); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('navBox').innerText; }, DATOS.puntos[emb]);
     ok(E, 'ir en barca sin conexión', /\d\s?(m|km)\b/.test(nav) && !/Sin ruta/.test(nav), nav);
     const tc = await p.evaluate(async () => { const n = catches.length; document.getElementById('fishBtn').click(); await new Promise(r => setTimeout(r, 800));
@@ -377,9 +427,9 @@ async function sinConexion(emb, ruta, puerto) {
 (async () => {
   const srv = spawn('python3', ['-m', 'http.server', String(PORT)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch();
-  try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']]) for (const movil of [true, false]) {
+  try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) for (const movil of [true, false]) {
     try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } }
-    if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794]]) {
+    if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794]].filter(x => !process.env.EMB || x[0] === process.env.EMB)) {
       try { await sinConexion(emb, ruta, pu); } catch (e) { ok(emb + '·sin red', 'la prueba sin conexión terminó sin romperse', false, e.message); } } }
   finally { await b.close(); srv.kill(); }
   informe.push(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`); console.log(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`);

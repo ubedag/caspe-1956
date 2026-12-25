@@ -1,8 +1,6 @@
-/* Bass Tracking · enlaces a las fuentes de meteorología preferidas del usuario, ya centradas en el embalse.
-   El motor automático (técnica, zonas, viento, presión) sigue con Open-Meteo (gratis, sin clave y cacheable
-   sin conexión; sirve ECMWF, GFS e ICON). Esto son accesos rápidos para planear la salida: abren fuera de
-   la app y necesitan conexión. AEMET = primera opción del día a día (avisos + predicción del municipio);
-   Windy = viento y comparación de modelos; Meteoblue = acuerdo entre modelos; Weather.com = The Weather Channel. */
+/* Bass Tracking · enlaces a las webs del tiempo (AEMET, Windy, Meteoblue, Weather.com), centradas en el embalse.
+   Son webs ajenas: solo se muestran con conexión. Lo que hace falta en el agua (AEMET, modelos, previsión) está
+   guardado dentro de la app: ver offline.js. */
 (function(){
 'use strict';
 const side = document.getElementById('side'); if (!side) return;
@@ -18,8 +16,8 @@ const enlaces = [
   ['⛅ Weather.com (The Weather Channel)', `https://weather.com/weather/today/l/${f3(lat)},${f3(lon)}`, ''],
 ];
 const sec = document.createElement('div'); sec.className = 'sec'; sec.dataset.g = 'tiempo'; sec.id = 'masTiempo';
-sec.innerHTML = `<h2>🌦 Más tiempo (otras fuentes)</h2>`
-  + `<p class="hint">Tus fuentes, ya centradas en ${JD?'el Jándula':'Caspe/Mequinenza'}. Abren fuera de la app y necesitan conexión; úsalas para planear la salida. La previsión que usa la app para las recomendaciones es de Open-Meteo (ECMWF/GFS/ICON) y funciona sin cobertura.</p>`
-  + enlaces.map(([t,u,n])=>`<a href="${u}" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0"><b>${t}</b> ↗${n?`<br><span class="hint">${n}</span>`:''}</a>`).join('');
+sec.innerHTML = `<div class="soloRed"><h2>🌦 Webs del tiempo (solo con conexión)</h2>`
+  + `<p class="hint">Abren fuera de la app. Lo necesario para el agua ya está guardado arriba: AEMET, comparación de modelos y previsión.</p>`
+  + enlaces.map(([t,u,n])=>`<a href="${u}" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:6px 0"><b>${t}</b> ↗${n?`<br><span class="hint">${n}</span>`:''}</a>`).join('') + '</div>';
 side.appendChild(sec);
 })();

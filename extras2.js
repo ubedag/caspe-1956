@@ -29,19 +29,21 @@ function seccion(g, html, primero){ const d=document.createElement('div'); d.cla
   if (primero){ const f=[...side.querySelectorAll('.sec')].find(e=>e.dataset.g===g); f ? side.insertBefore(d,f) : side.appendChild(d); } else side.appendChild(d); return d; }
 
 // ================= TIEMPO: datos comunes (previsión y días pasados) =================
-async function wxData(){
+async function wxData(forzar){
   let j=S('wx2',null);
-  if (navigator.onLine && (!j || Date.now()-j._t > 3*3600e3)){
-    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&hourly=wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl&past_days=45&forecast_days=2&wind_speed_unit=kmh&timezone=auto`;
+  if (navigator.onLine && (forzar || !j || !j.hourly || !j.hourly.temperature_2m || Date.now()-j._t > 3*3600e3)){   // 16 días: es lo que queda guardado para usar sin conexión
+    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl,temperature_2m,precipitation&past_days=45&forecast_days=16&wind_speed_unit=kmh&timezone=auto`;
       const r=await fetch(u); if(r.ok){ j=await r.json(); j._t=Date.now(); SS('wx2',j); } }catch(e){}
   }
   return j;
 }
 function vientoAhora(j){
-  const now=Date.now(); let h=(typeof lastWx!=='undefined' && lastWx && lastWx.hourly) ? lastWx.hourly : (j&&j.hourly);
-  if (!h) return null; let bi=0, bd=Infinity;
-  h.time.forEach((t,i)=>{ const d=Math.abs(new Date(t).getTime()-now); if(d<bd){bd=d;bi=i;} });
-  if (bd>3*3600e3) return null;
+  // la del día elegido en «Tiempo» si cubre la hora actual; si no (otro día, o la app abierta desde ayer), la previsión larga guardada
+  const now=Date.now(); let h=null, bi=0;
+  for (const c of [(typeof lastWx!=='undefined' && lastWx && lastWx.hourly), j&&j.hourly]){ if (!c||!c.time) continue; let bd=Infinity, k=0;
+    c.time.forEach((t,i)=>{ const d=Math.abs(new Date(t).getTime()-now); if(d<bd){bd=d;k=i;} });
+    if (bd<=3*3600e3 && c.wind_speed_10m[k]!=null){ h=c; bi=k; break; } }
+  if (!h) return null;
   return {dir:h.wind_direction_10m[bi], v:h.wind_speed_10m[bi], nub:h.cloud_cover?h.cloud_cover[bi]:null, pres:h.pressure_msl?h.pressure_msl[bi]:null};
 }
 
@@ -464,5 +466,5 @@ setTimeout(()=>nivelAuto(false), 3000);
 
 // arranque
 pintaAgua(true); setTimeout(pintaViento, 3500);
-window.btDebug2 = {NORMAL, vientoAhora, profFondo, aguaCerca, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
+window.btDebug2 = {wxData, NORMAL, vientoAhora, profFondo, aguaCerca, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
 })();

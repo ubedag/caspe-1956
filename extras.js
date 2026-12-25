@@ -77,9 +77,9 @@ seccion('capturas', `<h2>📒 Diario de salidas</h2>
   <div class="hint">Cada día con rastro o capturas: recorrido, horas, peces, tiempo y nivel.</div>
   <div class="list" id="diario"></div>`);
 seccion('tiempo', `<h2>⛈ Alarma de tormenta y viento</h2>
-  <div class="row"><label><input type="checkbox" id="tmOn"> Avisarme de tormenta o viento fuerte</label></div>
+  <div class="row"><label><input type="checkbox" id="torOn"> Avisarme de tormenta o viento fuerte</label></div>
   <div class="row"><label>Rachas a partir de <input id="tmGust" type="number" min="15" max="120" step="5" style="width:62px"> km/h</label></div>
-  <div class="hint" id="tmInfo">Revisa la previsión de las próximas 3 horas cada 20 minutos (necesita internet; sin cobertura usa la última descargada).</div>`);
+  <div class="hint" id="torInfo">Revisa la previsión de las próximas 3 horas cada 20 minutos (sin cobertura usa la última descargada, que llega a 16 días).</div>`);
 
 // ================= 1. AVISOS DE POCA AGUA, BAJOS Y PIEDRAS =================
 const avOn=$('avOn'), avSnd=$('avSnd'), avThr=$('avThr'), avMap=$('avMap'), avInfo=$('avInfo');
@@ -204,15 +204,16 @@ heatOn.onchange=()=>{ SS('HeatOn',heatOn.checked); renderStats(); };
 let ncat=-1; setInterval(()=>{ const n=(typeof catches!=='undefined'?catches.length:0)+'_'+JSON.stringify((catches||[]).slice(-1)); if(n!==ncat){ ncat=n; renderStats(); renderDiario(); } }, 3000);
 
 // ================= 3. ALARMA DE TORMENTA Y VIENTO =================
-const tmOn=$('tmOn'), tmGust=$('tmGust'), tmInfo=$('tmInfo');
-tmOn.checked=S('TmOn',true); tmGust.value=S('TmGust',40);
-tmOn.onchange=()=>{ SS('TmOn',tmOn.checked); if(tmOn.checked){ try{ if(window.Notification && Notification.permission==='default') Notification.requestPermission(); }catch(e){} revisaTormenta(true); } else quitaAviso('tm'); };
+const tmOn=$('torOn'), tmGust=$('tmGust'), tmInfo=$('torInfo');
+tmOn.checked=S('TormOn',true);   // ajuste propio: antes lo compartía con el mapa térmico y apagar uno apagaba el otro
+ tmGust.value=S('TmGust',40);
+tmOn.onchange=()=>{ SS('TormOn',tmOn.checked); if(tmOn.checked){ try{ if(window.Notification && Notification.permission==='default') Notification.requestPermission(); }catch(e){} revisaTormenta(true); } else quitaAviso('tm'); };
 tmGust.oninput=()=>{ const v=+tmGust.value; if(v>=15&&v<=120){ SS('TmGust',v); revisaTormenta(false); } };
 async function revisaTormenta(forzar){
   if (!tmOn.checked) return;
   let j=S('tm',null);
   if (navigator.onLine && (forzar || !j || Date.now()-j._t>20*60000)){
-    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=weather_code,wind_gusts_10m,wind_speed_10m,precipitation&forecast_hours=24&wind_speed_unit=kmh&timezone=auto`;
+    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&hourly=weather_code,wind_gusts_10m,wind_speed_10m,precipitation&forecast_days=16&wind_speed_unit=kmh&timezone=auto`;
       const r=await fetch(u); if(r.ok){ const n=await r.json(); if (n && n.hourly && n.hourly.weather_code && n.hourly.wind_gusts_10m){ j=n; j._t=Date.now(); SS('tm',j); } } }catch(e){}
   }
   if (!j || !j.hourly || !j.hourly.weather_code){ tmInfo.textContent='Sin previsión descargada todavía (necesita internet la primera vez).'; return; }
@@ -223,15 +224,16 @@ async function revisaTormenta(forzar){
       ev={t, tipo: wc>=95?'⛈ Tormenta':(h.wind_gusts_10m[i]||0)>=G?`💨 Rachas de ${Math.round(h.wind_gusts_10m[i])} km/h`:`🌧 Lluvia fuerte (${h.precipitation[i]} mm/h)`}; }
   const edad = Math.round((now-(j._t||now))/60000);
   if (!h.time.some(x=>{ const t=new Date(x).getTime(); return t>=now-3600e3 && t<=now+3*3600e3; })){ tmInfo.innerHTML=`<b style="color:#e65100">⚠️ SIN DATOS de tormenta</b>: la última previsión es de hace ${Math.round(edad/60)} h y ya no cubre las próximas horas. Busca cobertura para actualizarla.`; return; }
+  const viejo = edad>720 ? ` <b style="color:#e65100">⚠️ Es de hace ${edad>2880?Math.round(edad/1440)+' días':Math.round(edad/60)+' h'}</b>: las tormentas cambian en horas, fíate del cielo.` : '';
   if (ev){
     const cuando = ev.t<=now ? 'ahora' : 'hacia las '+hhmm(ev.t);
-    tmInfo.innerHTML=`<b>Aviso:</b> ${ev.tipo} ${cuando}. Previsión de hace ${edad} min.`;
+    tmInfo.innerHTML=`<b>Aviso:</b> ${ev.tipo} ${cuando}. ${viejo||`Previsión de hace ${edad} min.`}`;
     const k='tm-'+ev.tipo+'-'+new Date(ev.t).getHours();
     if (!(silencio[k] && now-silencio[k]<3600e3)){
       avisa(k, `${ev.tipo} ${cuando}<small>Busca refugio o vuelve a la rampa${S('Ramp',null)?' (🏠 Volver a la rampa, en Navegación)':''}</small>`, ev.tipo.startsWith('⛈')?'rojo':'ambar');
       try{ if (window.Notification && Notification.permission==='granted' && document.hidden) new Notification('Bass Tracking', {body: `${ev.tipo} ${cuando}`, icon:'icon-192.png'}); }catch(e){}
     }
-  } else tmInfo.textContent=`Próximas 3 h sin avisos (rachas máx. ${Math.round(maxG)} km/h). Previsión de hace ${edad} min.`;
+  } else tmInfo.innerHTML=`Próximas 3 h sin avisos (rachas máx. ${Math.round(maxG)} km/h). ${viejo||`Previsión de hace ${edad} min.`}`;
 }
 setInterval(()=>revisaTormenta(false), 5*60000); setTimeout(()=>revisaTormenta(false), 4000);
 
@@ -353,5 +355,5 @@ function renderDiario(){
   };
 }
 renderStats(); renderDiario();
-window.btDebug = {cotaVaso, vigilaAgua, PEL, pintaPeligros, pelLayer, revisaTormenta, renderStats, renderDiario};
+window.btDebug = {revisaTormenta, cotaVaso, vigilaAgua, PEL, pintaPeligros, pelLayer, revisaTormenta, renderStats, renderDiario};
 })();

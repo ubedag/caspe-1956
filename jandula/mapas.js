@@ -15,7 +15,7 @@ wrap.innerHTML = `<div class="hint" id="mmInfo">Comprobando el mapa guardado…<
 box.appendChild(wrap);
 
 async function nEsperadas(){ if (!navigator.onLine) return null; try{ const l = await (await fetch('tiles.json')).json(); return l.length; }catch(e){ return null; } }   // sin conexión no pide la red: el conteo de guardadas basta
-async function nGuardadas(){ try{ const c = await caches.open(CACHE); return (await c.keys()).length; }catch(e){ return 0; } }
+async function nGuardadas(){ try{ const c = await caches.open(CACHE); return (await c.keys()).filter(r=>r.url.includes('/tiles/')).length; }catch(e){ return 0; } }
 
 async function estado(){
   const info = $('mmInfo'); if (!info) return;
@@ -36,7 +36,7 @@ $('mmDel').onclick = async ()=>{
   const guard = await nGuardadas();
   if (!guard){ toast && toast('No hay mapas guardados que borrar'); return; }
   if (!confirm(`Vas a borrar los mapas descargados de este embalse (${guard} imágenes) para liberar espacio.\n\nLa app seguirá funcionando, pero los fondos del mapa no se verán sin conexión hasta que vuelvas a pulsar «Descargar todo» con wifi.\n\n¿Borrar?`)) return;
-  try{ await caches.delete(CACHE); try{ localStorage.removeItem('cxDl2'); localStorage.removeItem(STKEY+'Dl2'); }catch(e){}
+  try{ await caches.delete(CACHE); if (window.btOffline) await btOffline.borra(); try{ localStorage.removeItem('cxDl2'); localStorage.removeItem(STKEY+'Dl2'); }catch(e){}
     const di = $('dlInfo'); if (di) di.textContent = 'Mapas borrados. Pulsa «Descargar todo» con wifi para volver a guardarlos.';
     toast && toast('Mapas borrados: espacio liberado');
   }catch(e){ toast && toast('No se pudieron borrar'); }

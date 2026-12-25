@@ -102,7 +102,7 @@ function ahora(){
   if (CACHE && Date.now()-CACHE.ts<60e3) return CACHE;
   const now=Date.now(), wx2=S('wx2',null), wx3=S('wx3',null), lw=(typeof lastWx!=='undefined' && lastWx) || null;
   const c={ts:now};
-  const h=(lw&&lw.hourly) || (wx2&&wx2.hourly), i=horaMasCercana(h, now);
+  const h=(lw&&lw.hourly&&horaMasCercana(lw.hourly,now)>=0) ? lw.hourly : (wx2&&wx2.hourly), i=horaMasCercana(h, now);   // la guardada para 16 días si la del día no cubre esta hora
   const val=(k,j)=> h && h[k] && j>=0 ? h[k][j] : null;
   c.v=val('wind_speed_10m',i); c.dir=val('wind_direction_10m',i); c.racha=val('wind_gusts_10m',i); c.nub=val('cloud_cover',i);
   c.lluviaAhora=val('precipitation',i);

@@ -72,10 +72,10 @@ function ritmo(){
   return {u, d1:r(24), d7:r(24*7), d30:r(24*30)};
 }
 const tendencia = () => { const r=ritmo(); const v=r && (r.d1||r.d7); if(!v) return null; return v.cmd>3?'sube':v.cmd<-3?'baja':'estable'; };
-async function cargaWx3(){
+async function cargaWx3(forzar){
   let j=S('wx3',null);
-  if (navigator.onLine && (!j || Date.now()-j._t>2*3600e3)){
-    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=precipitation_sum&hourly=relative_humidity_2m,dew_point_2m,visibility,temperature_2m,wind_speed_10m&past_days=30&forecast_days=2&wind_speed_unit=kmh&timezone=auto`;
+  if (navigator.onLine && (forzar || !j || Date.now()-j._t>2*3600e3)){
+    try{ const u=`https://api.open-meteo.com/v1/forecast?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&daily=precipitation_sum&hourly=relative_humidity_2m,dew_point_2m,visibility,temperature_2m,wind_speed_10m&past_days=30&forecast_days=16&wind_speed_unit=kmh&timezone=auto`;
       const r=await fetch(u); if (r.ok){ j=await r.json(); j._t=Date.now(); SS('wx3', j); } }catch(e){}
   }
   return WX3 = j;
@@ -510,6 +510,35 @@ async function buscaSat(col, q, dias){
   return {dia, items:f.filter(x=>x.properties.datetime.slice(0,10)===dia), nubes:f[0].properties['eo:cloud_cover']};
 }
 const tileUrls = (col,item,qs) => [`${PC}/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection=${col}&item=${item}&${qs}`, `${PC}/data/v1/item/tiles/{z}/{x}/{y}@1x?collection=${col}&item=${item}&${qs}`];
+// --- Satélite sin conexión: última imagen guardada en el móvil (zooms 12 a zg) ---
+const SATQ = {
+  tur:{col:'sentinel-2-l2a', q:{'eo:cloud_cover':{lt:25}}, dias:40, zg:14, qs:()=>'expression='+encodeURIComponent('(B04-B03)/(B04+B03)')+'&asset_as_band=True&rescale=-0.2,0.15&colormap_name=rdylbu_r&nodata=0'},
+  tmp:{col:'landsat-c2-l2', q:{'eo:cloud_cover':{lt:30}, platform:{in:['landsat-8','landsat-9']}}, dias:50, zg:13, qs:(a,b)=>'expression='+encodeURIComponent('lwir11*0.00341802+149.0-273.15')+'&asset_as_band=True&rescale='+a+','+b+'&colormap_name=rdylbu_r&nodata=0'}};
+const rangoTmp = ()=>{ const tw=D2().tempAgua, t=tw?tw(S('wx2',null)).t:15; return [Math.round(t-4), Math.round(t+4)]; };
+// {r, qs, ab, guardada}: la última de internet o, sin conexión (o si el servicio falla), la guardada
+async function imagenSat(k){
+  const c=SATQ[k], g=S('SatG',{})[k]; let err=null;
+  if (navigator.onLine){ try{ const r=await buscaSat(c.col, c.q, c.dias); if (r){ const ab=k==='tmp'?rangoTmp():[]; return {r:{dia:r.dia, nubes:r.nubes, items:r.items.map(i=>({id:i.id}))}, qs:c.qs(...ab), ab}; } }catch(e){ err=e; } }
+  if (g) return {...g, guardada:true};
+  if (err) throw err;
+  if (!navigator.onLine) throw new Error('no hay ninguna guardada en el móvil. Con wifi, pulsa «Descargar todo»');
+  return null;
+}
+async function guardaSat(k, cache, prog){
+  const c=SATQ[k], r=await buscaSat(c.col, c.q, c.dias); if (!r) return S('SatG',{})[k]||null;
+  const ab=k==='tmp'?rangoTmp():[], qs=c.qs(...ab), items=r.items.map(i=>({id:i.id}));
+  const T=(await lista()).map(p=>p.match(/^tiles\/fondo\/(\d+)\/(\d+)\/(\d+)/)).filter(m=>m && +m[1]>=12 && +m[1]<=c.zg), urls=[];
+  T.forEach(m=>items.forEach(it=>urls.push(tileUrls(c.col,it.id,qs).map(u=>L.Util.template(u,{z:m[1],x:m[2],y:m[3]})))));
+  let i=0, bien=0, mal=0; const nuevas=new Set();
+  await Promise.all(Array.from({length:6}, async()=>{ while (i<urls.length){ const [a,b]=urls[i++]; let ok=false;
+    for (const u of [a,b]){ try{ const x=await fetch(u); if (x.ok){ await cache.put(a,x); nuevas.add(a); bien++; ok=true; break; } if (x.status===424 || x.status===404 || x.status===204){ ok=true; break; } }catch(e){} }   // 404/424: esa escena no cubre la tesela
+    if (!ok) mal++; if (prog) prog(i, urls.length); } }));
+  if (!bien || mal>urls.length*0.03) throw new Error(`faltan ${mal} de ${urls.length} imágenes de satélite`);
+  const g=S('SatG',{}); g[k]={r:{dia:r.dia, nubes:r.nubes, items}, qs, ab, t:Date.now()}; SS('SatG',g);
+  // fuera las de la imagen anterior
+  for (const q of await cache.keys()) if (q.url.startsWith(PC) && q.url.includes('collection='+c.col+'&') && !nuevas.has(q.url)) await cache.delete(q);
+  return g[k];
+}
 const SatLayer = L.GridLayer.extend({ createTile(c, done){
   const cv=document.createElement('canvas'); cv.width=cv.height=256; const ctx=cv.getContext('2d'), o=this.options, h=nivelAhora()!==null?nivelAhora():CV.L;
   const urls=[]; o.items.forEach(it=>{ const u=tileUrls(o.col,it,o.qs)[o.ruta||0]; urls.push(L.Util.template(u,{z:c.z,x:c.x,y:c.y})); });
@@ -529,25 +558,20 @@ function quitaSat(){ if (satL){ map.removeLayer(satL); satL=null; } $('satLeg').
 $('satOff').onclick=()=>{ quitaSat(); $('satInfo').textContent=''; };
 const leyenda = (a,b,c) => `<div class="leg3"><span>${a}</span><i style="background:linear-gradient(90deg,#313695,#74add1,#ffffbf,#f46d43,#a50026)"></i><span>${b}</span></div>${c?`<div class="hint">${c}</div>`:''}`;
 $('satTur').onclick=async()=>{
-  if (!navigator.onLine) return toast('Necesitas conexión para las imágenes de satélite');
   quitaSat(); $('satInfo').textContent='Buscando la última imagen sin nubes…';
-  try{ const r=await buscaSat('sentinel-2-l2a', {'eo:cloud_cover':{lt:25}}, 40); if (!r) return $('satInfo').textContent='No hay imágenes sin nubes en las últimas semanas.';
-    const qs='expression='+encodeURIComponent('(B04-B03)/(B04+B03)')+'&asset_as_band=True&rescale=-0.2,0.15&colormap_name=rdylbu_r&nodata=0';
-    const acum={n:0,s:0}; satL=new SatLayer({pane:'bt3', bounds:BOUNDS, maxNativeZoom:15, maxZoom:20, col:'sentinel-2-l2a', items:r.items.map(i=>i.id), qs, acum, opacity:.85}).addTo(map);
+  try{ const g=await imagenSat('tur'); if (!g) return $('satInfo').textContent='No hay imágenes sin nubes en las últimas semanas.'; const r=g.r;
+    const acum={n:0,s:0}; satL=new SatLayer({pane:'bt3', bounds:BOUNDS, ...(g.guardada?{minNativeZoom:12}:{}), maxNativeZoom:g.guardada?SATQ.tur.zg:15, maxZoom:20, col:'sentinel-2-l2a', items:r.items.map(i=>i.id), qs:g.qs, acum, opacity:.85}).addTo(map);
     $('satLeg').innerHTML=leyenda('clara','turbia','Agua turbia: colores vivos (chartreuse, blanco, negro-azul) y señuelos con vibración (spinnerbait, chatterbait, crankbait), más cerca de la orilla. Agua clara: colores naturales, finesse y más hondo.');
-    $('satInfo').innerHTML=`Sentinel-2 del <b>${fecha(new Date(r.dia))}</b> (${n0(r.nubes)} % de nubes en la escena). En rojo, el agua con más barro o algas; en azul, la más clara.`;
+    $('satInfo').innerHTML=`Sentinel-2 del <b>${fecha(new Date(r.dia))}</b> (${n0(r.nubes)} % de nubes en la escena). En rojo, el agua con más barro o algas; en azul, la más clara.${g.guardada?' Imagen guardada en el móvil.':''}`;
     setTimeout(()=>{ if (acum.n>500){ const m=acum.s/acum.n; $('satInfo').innerHTML+= `<br>En lo que ves, el agua está <b>${m>60?'turbia':m>-40?'algo turbia':'clara'}</b>.`; SS('Turbidez', m>60?'turbia':m>-40?'algo':'clara'); } }, 6000);
   }catch(e){ $('satInfo').textContent='No se pudo cargar el satélite: '+e.message; }
 };
 $('satTmp').onclick=async()=>{
-  if (!navigator.onLine) return toast('Necesitas conexión para las imágenes de satélite');
   quitaSat(); $('satInfo').textContent='Buscando la última imagen térmica sin nubes…';
-  try{ const r=await buscaSat('landsat-c2-l2', {'eo:cloud_cover':{lt:30}, platform:{in:['landsat-8','landsat-9']}}, 50); if (!r) return $('satInfo').textContent='No hay imágenes térmicas sin nubes en las últimas semanas.';
-    const tw=D2().tempAgua, t=tw?tw(S('wx2',null)).t:15, a=Math.round(t-4), b=Math.round(t+4);
-    const qs='expression='+encodeURIComponent('lwir11*0.00341802+149.0-273.15')+'&asset_as_band=True&rescale='+a+','+b+'&colormap_name=rdylbu_r&nodata=0';
-    satL=new SatLayer({pane:'bt3', bounds:BOUNDS, maxNativeZoom:13, maxZoom:20, col:'landsat-c2-l2', items:r.items.map(i=>i.id), qs, opacity:.85}).addTo(map);
+  try{ const g=await imagenSat('tmp'); if (!g) return $('satInfo').textContent='No hay imágenes térmicas sin nubes en las últimas semanas.'; const r=g.r, [a,b]=g.ab;
+    satL=new SatLayer({pane:'bt3', bounds:BOUNDS, ...(g.guardada?{minNativeZoom:12}:{}), maxNativeZoom:13, maxZoom:20, col:'landsat-c2-l2', items:r.items.map(i=>i.id), qs:g.qs, opacity:.85}).addTo(map);
     $('satLeg').innerHTML=leyenda(a+' °C', b+' °C', 'Temperatura de la superficie el día de la imagen (las nubes salen muy frías). En invierno y primavera busca las zonas más calientes; en pleno verano, las más frescas.');
-    $('satInfo').innerHTML=`Landsat del <b>${fecha(new Date(r.dia))}</b>, píxeles de 30-100 m.`;
+    $('satInfo').innerHTML=`Landsat del <b>${fecha(new Date(r.dia))}</b>, píxeles de 30-100 m.${g.guardada?' Imagen guardada en el móvil.':''}`;
   }catch(e){ $('satInfo').textContent='No se pudo cargar el satélite: '+e.message; }
 };
 async function nivelSatelite(){
@@ -566,11 +590,14 @@ async function nivelSatelite(){
   const z=zOf(bv-0.5); return {z, pct:pctFromCota(z), dia:r.dia, acierto:1-best/tot};
 }
 $('satNiv').onclick=async()=>{
-  if (!navigator.onLine) return toast('Necesitas conexión para las imágenes de satélite');
   $('satNivInfo').textContent='Midiendo la orilla en la imagen… (puede tardar un minuto)';
-  try{ const n=await nivelSatelite(); const h=nivelAhora();
+  try{ let n=null, err=null; if (navigator.onLine){ try{ n=await nivelSatelite(); SS('SatNivG',n); }catch(e){ err=e; } }
+    if (!n){ n=S('SatNivG',null); if (!n) throw err||new Error('no hay ningún cálculo guardado. Con wifi, pulsa «Descargar todo»'); }
+    const h=nivelAhora();
+    // imagen mala (nubes finas, sombras de invierno): mejor no dar nivel que dar uno falso que estropee mapas y rutas
+    if (n.pct<2 || n.pct>99.5 || n.acierto<0.85){ $('satNivInfo').textContent=`La imagen del ${fecha(new Date(n.dia))} no permite medir bien la orilla (nubes, sombras o reflejos): no se da nivel. Sigue valiendo el del día.`; return; }
     $('satNivInfo').innerHTML=`Según el satélite del <b>${fecha(new Date(n.dia))}</b>: cota ≈ <b>${n1(n.z)} m</b> (${n1(n.pct)} %), con un ${n0(n.acierto*100)} % de la orilla bien encajada.` +
-      (h!==null ? ` La app usa ahora ${n1(h)} m (${n1(Math.abs(n.z-h))} m de diferencia).` : '') + `<br><button id="satUsa">Usar este nivel</button>`;
+      (h!==null ? ` La app usa ahora ${n1(h)} m (${n1(Math.abs(n.z-h))} m de diferencia).${Math.abs(n.z-h)>3?' <b style="color:#e65100">⚠️ No cuadra con el nivel del día</b>: no lo uses sin comprobarlo.':''}` : '') + `<br><button id="satUsa">Usar este nivel</button>`;
     $('satUsa').onclick=()=>{ const p=$('pct'); p.value=Math.round(n.pct*10)/10; p.dispatchEvent(new Event('input')); p.dispatchEvent(new Event('change')); toast('🛰 Nivel del satélite aplicado'); };
   }catch(e){ $('satNivInfo').textContent='No se pudo calcular: '+(e.message||e); }
 };
@@ -589,7 +616,7 @@ function nieblas(){
   return {now, nieblas:out};
 }
 function pintaNiebla(){
-  const n=nieblas(), el=$('nb3'); if (!n||!n.now){ el.textContent='Sin datos (abre la app con conexión).'; return; }
+  const n=nieblas(), el=$('nb3'); if (!n||!n.now){ el.textContent='Sin previsión guardada para hoy: se guardan 16 días cada vez que abres la app con conexión.'; return; }
   const a=n.now, vis = a.v==null?'—':a.v>=10000?n0(a.v/1000)+' km':a.v>=1000?n1(a.v/1000)+' km':n0(a.v)+' m';
   el.innerHTML = `Ahora: humedad <b>${n0(a.hum)} %</b> · punto de rocío <b>${n1(a.Td)} °C</b> (aire ${n1(a.T)} °C) · visibilidad <b>${vis}</b>` +
     (n.nieblas.length ? n.nieblas.slice(0,3).map(b=>`<br>🌫 <b>Niebla probable ${fecha(new Date(b.ini))} de ${hhmm(new Date(b.ini))} a ${hhmm(new Date(b.fin+3600e3))}</b>${b.vmin!=null&&b.vmin<1000?` (visibilidad hasta ${n0(b.vmin)} m)`:''}`).join('') + '<br>💡 Con niebla: navega despacio, luces encendidas y sigue la ruta del GPS. Las mañanas de niebla suelen ir bien para superficie.'
@@ -606,6 +633,7 @@ seccion('tiempo', `<h2>🧭 Viento típico del mes</h2><div class="row"><select 
 const vtMes=$('vtMes'); vtMes.value=new Date().getMonth();
 async function clima(){
   let c=S('clima',null); if (c && Date.now()-c.t<90*864e5) return c;
+  if (!c && window.CLIMA_BASE && CLIMA_BASE[STKEY]){ c=CLIMA_BASE[STKEY]; SS('clima',c); }   // el de serie, hasta que haya conexión
   if (!navigator.onLine) return c;
   const y=new Date().getFullYear()-1;
   const u=`https://archive-api.open-meteo.com/v1/archive?latitude=${CEN.lat.toFixed(3)}&longitude=${CEN.lng.toFixed(3)}&start_date=${y-9}-01-01&end_date=${y}-12-31&daily=wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant&wind_speed_unit=kmh&timezone=auto`;
@@ -629,10 +657,10 @@ async function pintaClima(){
   const d1=['N','NE','E','SE','S','SO','O','NO'][ord[0][1]], d2=['N','NE','E','SE','S','SO','O','NO'][ord[1][1]], df=o.vent?['N','NE','E','SE','S','SO','O','NO'][fu[0][1]]:null;
   const dias=Math.round(o.vent/o.n*30);
   el.innerHTML = rosa(o.sect) + `Lo normal: viento del <b>${d1}${nombre(d1)}</b> (${n0(ord[0][0]/o.n*100)} % de los días) y del ${d2}${nombre(d2)} (${n0(ord[1][0]/o.n*100)} %).`
-    + `<br>Máximas medias de <b>${n0(o.v/o.n)} km/h</b>, rachas de ${n0(o.g/o.n)} km/h. Unos <b>${dias} días al mes</b> pasan de 20 km/h${df?`, casi siempre del <b>${df}</b>`:''}.`
+    + `<br>Máximas medias de <b>${n0(o.v/o.n)} km/h</b>${o.g!=null?', ':'. '}${o.g!=null?`rachas de ${n0(o.g/o.n)} km/h. `:''}Unos <b>${dias} días al mes</b> pasan de 20 km/h${df?`, casi siempre del <b>${df}</b>`:''}.`
     + (df ? `<br>💡 Las orillas que miran al ${df} son las que más se baten este mes: allí se acumula el pez pasto (y la ola). Para refugiarte, las que miran al ${dir8(['N','NE','E','SE','S','SO','O','NO'].indexOf(df)*45+180)}.` : '')
     + `<br>⚠️ Son medias de una malla de unos 30 km: ${STKEY==='jd'?'en el cañón el viento se encauza y las rachas son mayores':'en el valle el cierzo da rachas de 60-80 km/h y en los tramos largos y abiertos la ola se levanta en minutos'}. Mira siempre la previsión del día y el aviso de tormenta.`
-    + `<br><span class="hint">Datos de ${c.años} (Open-Meteo, reanálisis ERA5).</span>`;
+    + `<br><span class="hint">Datos de ${c.años} (${c.fuente||'Open-Meteo, reanálisis ERA5'}).</span>`;
 }
 vtMes.onchange=pintaClima;
 
@@ -687,5 +715,5 @@ seccion('mas', `<h2>📜 Antes de salir: normativa y bioseguridad</h2><div class
 })();
 let hPrev=H; setInterval(()=>{ if (H!==hPrev){ hPrev=H; if (riOn.checked) pintaRi(); if (smOn.checked) pintaSombra(); } }, 2500);
 setInterval(async()=>{ await cargaWx3(); pintaNiebla(); }, 30*60e3);
-window.btDebug3 = {serie, ritmo, cotaEn, contextoAgua, contextoHtml, horasSol, cargaDEM, cargaGrid, geodesia, parseSL, nivelSatelite, nieblas, clima, contextoCaptura, estCercana, DEM, GR, get SONDAS(){ return SONDAS; }, pintaRi, pintaSombra};
+window.btDebug3 = {cargaWx3, imagenSat, guardaSat, pintaNiebla, serie, ritmo, cotaEn, contextoAgua, contextoHtml, horasSol, cargaDEM, cargaGrid, geodesia, parseSL, nivelSatelite, nieblas, clima, contextoCaptura, estCercana, DEM, GR, get SONDAS(){ return SONDAS; }, pintaRi, pintaSombra};
 })();

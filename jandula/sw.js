@@ -1,12 +1,13 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='jandula-tiles';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='jandula-core-v42';
+const CORE='jandula-core-v43';
+const EXTRA='jandula-extra';           // mapas antiguos, fotos de otros años y satélite guardados: tampoco se borra al actualizar
 const FONDO_REV='2026-12-12';         // cambia cuando se rehacen teselas (fondo, foto antigua): las renueva aunque estén guardadas
-const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','extras.js','extras2.js','extras3.js','extras4.js','leyenda.js','tecnica.js','copia.js','home.js','mapas.js','tiempo.js','vista3d.html','vista3d.js','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
+const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','clima.js','extras.js','extras2.js','extras3.js','extras4.js','leyenda.js','tecnica.js','copia.js','home.js','mapas.js','tiempo.js','offline.js','vista3d.html','vista3d.js','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(
-  caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('jandula-')&&k!==TILES&&k!==CORE).map(k=>caches.delete(k))))
+  caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('jandula-')&&k!==TILES&&k!==CORE&&k!==EXTRA).map(k=>caches.delete(k))))
   .then(()=>self.clients.claim()).then(()=>renueva()).catch(()=>{})));
 // se reintenta al abrir la app si el navegador cortó la renovación a medias
 let renovando=null; const renueva=()=> renovando || (renovando=renuevaFondo().catch(()=>{}).finally(()=>{ renovando=null; }));
@@ -23,14 +24,13 @@ self.addEventListener('fetch',e=>{
   const req=e.request; if(req.method!=='GET') return;
   if(req.mode==='navigate') e.waitUntil(renueva());
   const url=new URL(req.url);
-  // mapa antiguo del IGN (WMS): se guarda lo que se ve para poder usarlo sin conexión
-  if(url.hostname==='www.ign.es' && url.pathname.includes('primera-edicion-mtn')){
-    e.respondWith(caches.open(TILES).then(c=>c.match(req).then(r=>r||fetch(req).then(res=>{ if(res.ok||res.type==='opaque') c.put(req,res.clone()); return res; }))));
-    return;
-  }
   if(url.origin!==location.origin){
-    // otros servidores: los datos (tiempo, satélite…) van siempre a internet; las imágenes, si están guardadas tal cual, desde la caché
-    if(req.destination==='image') e.respondWith(caches.match(req).then(r=>r||fetch(req)));
+    // mapas y fotos del IGN y satélite: lo guardado para usar sin conexión primero. Los datos (tiempo, búsquedas) van a internet y los guarda la app
+    const ign=url.hostname==='www.ign.es', img=req.destination==='image' || ign || url.pathname.includes('/item/tiles/');
+    if(img) e.respondWith((async()=>{
+      const c=await caches.open(EXTRA), r=await c.match(req.url,{ignoreVary:true}); if(r && !(r.type==='opaque' && req.mode==='cors')) return r;
+      const res=await fetch(req); if(ign && url.pathname.includes('primera-edicion-mtn') && (res.ok||res.type==='opaque')) c.put(req.url,res.clone()).catch(()=>{});
+      return res; })());
     return;
   }
   if(url.pathname.includes('/tiles/')){   // búsqueda exacta (rápida aunque haya miles de teselas guardadas)
