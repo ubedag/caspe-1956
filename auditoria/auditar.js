@@ -63,6 +63,11 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'ritmo del nivel', /cm\/día/.test(await T('#rit3')), await T('#rit3'));
   ok(E, 'humedad y niebla', /humedad/.test(await T('#nb3')) && /Niebla probable/.test(await T('#nb3')), await T('#nb3'));
   ok(E, 'viento típico del mes', /Lo normal/.test(await T('#vt3')), await T('#vt3'));
+  // enlaces a las fuentes de meteo del usuario (AEMET/Windy/Meteoblue/Weather.com), centrados en el embalse
+  const met = await p.evaluate(() => { const hrefs = [...document.querySelectorAll('.sec[data-g="tiempo"] a[href^="http"]')].map(a => a.href);
+    const has = s => hrefs.some(h => h.includes(s));
+    return { aemet: has('aemet.es/es/eltiempo/prediccion/municipios/' + (STKEY === 'jd' ? 'andujar-id23005' : 'caspe-id50074')), windy: has('windy.com'), meteoblue: has('meteoblue.com'), weather: has('weather.com'), n: hrefs.length }; });
+  ok(E, 'enlaces de meteo (AEMET municipio, Windy, Meteoblue, Weather.com)', met.aemet && met.windy && met.meteoblue && met.weather, JSON.stringify(met));
   await p.evaluate(() => { const e = document.getElementById('riOn'); e.checked = true; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1000);
   ok(E, 'recién inundadas', (await T('#riInfo')).length > 10, await T('#riInfo'));
   await p.evaluate(() => { document.getElementById('smHora').value = 48; const o = document.getElementById('smOn'); o.checked = true; o.dispatchEvent(new Event('change')); });
