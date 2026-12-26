@@ -11,7 +11,7 @@
    "pct": 41.01
   },
   "fuente": "embalses.net (SAIH)",
-  "leido": "2026-12-25T16:49Z",
+  "leido": "2026-12-26T14:15Z",
   "hist": [
    [
     "2026-11-30T00:00",
@@ -581,18 +581,18 @@
   ]
  },
  "jandula": {
-  "pct": 56.37,
-  "hm3": 183.2,
+  "pct": 56.38,
+  "hm3": 183.3,
   "capacidad": 325.0,
-  "fecha": "2026-12-25",
-  "hora": "17:00",
+  "fecha": "2026-12-26",
+  "hora": "14:00",
   "semanal": {
    "fecha": "2026-12-21",
    "hm3": 183.0,
    "pct": 56.31
   },
   "fuente": "embalses.net (SAIH)",
-  "leido": "2026-12-25T16:49Z",
+  "leido": "2026-12-26T14:15Z",
   "hist": [
    [
     "2026-11-30T00:00",
@@ -1115,6 +1115,11 @@
     56.36
    ],
    [
+    "2026-12-25T07:00",
+    183.28,
+    56.38
+   ],
+   [
     "2026-12-25T08:00",
     183.23,
     56.37
@@ -1148,119 +1153,148 @@
     "2026-12-25T17:00",
     183.23,
     56.37
+   ],
+   [
+    "2026-12-25T19:00",
+    183.27,
+    56.38
+   ],
+   [
+    "2026-12-26T01:00",
+    183.26,
+    56.38
+   ],
+   [
+    "2026-12-26T07:00",
+    183.26,
+    56.38
+   ],
+   [
+    "2026-12-26T12:00",
+    183.27,
+    56.38
+   ],
+   [
+    "2026-12-26T13:00",
+    183.27,
+    56.38
+   ],
+   [
+    "2026-12-26T14:00",
+    183.26,
+    56.38
    ]
   ]
  },
  "aemet": {
   "caspe": {
    "nombre": "Caspe",
-   "elaborado": "2026-12-25T14:05:11",
+   "elaborado": "2026-12-26T13:01:10",
    "dias": [
     {
-     "f": "2026-12-25",
+     "f": "2026-12-26",
      "max": 16,
-     "min": 3,
-     "v": 10,
-     "dir": "O",
+     "min": 4,
+     "v": 15,
+     "dir": "SO",
      "racha": null,
      "pp": 0,
      "cielo": "Nubes altas"
     },
     {
-     "f": "2026-12-26",
-     "max": 16,
-     "min": 4,
-     "v": 20,
-     "dir": "O",
-     "racha": null,
-     "pp": 0,
-     "cielo": "Poco nuboso"
-    },
-    {
      "f": "2026-12-27",
-     "max": 14,
-     "min": 9,
-     "v": 35,
+     "max": 15,
+     "min": 8,
+     "v": 40,
      "dir": "O",
-     "racha": 65,
+     "racha": 60,
      "pp": 0,
      "cielo": "Nubes altas"
     },
     {
      "f": "2026-12-28",
-     "max": 15,
-     "min": 6,
-     "v": 20,
+     "max": 17,
+     "min": 9,
+     "v": 25,
      "dir": "O",
-     "racha": 50,
+     "racha": 40,
      "pp": 0,
      "cielo": "Poco nuboso"
     },
     {
      "f": "2026-12-29",
-     "max": 15,
+     "max": 16,
      "min": 5,
-     "v": 10,
+     "v": 20,
      "dir": "O",
      "racha": null,
      "pp": 0,
-     "cielo": "Poco nuboso"
+     "cielo": "Nuboso"
     },
     {
      "f": "2026-12-30",
-     "max": 14,
+     "max": 11,
      "min": 4,
      "v": 5,
-     "dir": "O",
+     "dir": "NE",
      "racha": null,
-     "pp": 30,
-     "cielo": "Intervalos nubosos"
+     "pp": 10,
+     "cielo": "Muy nuboso"
     },
     {
      "f": "2026-12-31",
-     "max": 13,
+     "max": 14,
      "min": 5,
      "v": 20,
      "dir": "O",
      "racha": 45,
-     "pp": 35,
+     "pp": 15,
      "cielo": "Intervalos nubosos"
+    },
+    {
+     "f": "2027-01-01",
+     "max": 13,
+     "min": 5,
+     "v": 35,
+     "dir": "O",
+     "racha": 65,
+     "pp": 20,
+     "cielo": "Nuboso"
     }
    ],
    "id": "50074",
-   "avisos": [],
-   "avisosLeido": "2026-12-25T16:49Z"
+   "avisos": [
+    {
+     "nivel": "amarillo",
+     "que": "Aviso de vientos de nivel amarillo",
+     "zona": "Ribera del Ebro de Zaragoza",
+     "ini": "2026-12-27T12:00:00+01:00",
+     "fin": "2026-12-27T23:59:59+01:00",
+     "txt": "Rachas máximas: 70 km/h. Viento del noroeste."
+    }
+   ],
+   "avisosLeido": "2026-12-26T14:15Z"
   },
   "jandula": {
-   "nombre": "AndÃºjar",
-   "elaborado": "2026-12-25T14:05:11",
+   "nombre": "Andújar",
+   "elaborado": "2026-12-26T13:01:10",
    "dias": [
     {
-     "f": "2026-12-25",
-     "max": 17,
-     "min": 0,
-     "v": 0,
-     "dir": "C",
-     "racha": null,
-     "pp": 0,
-     "cielo": "Poco nuboso"
-    },
-    {
      "f": "2026-12-26",
-     "max": 19,
+     "max": 18,
      "min": 1,
      "v": 10,
      "dir": "SE",
      "racha": null,
      "pp": 0,
-     "cielo": "Poco nuboso"
+     "cielo": "Despejado"
     },
     {
      "f": "2026-12-27",
      "max": 19,
-     "min": 1,
-     "v": 10,
-     "dir": "NE",
+     "min": 0,
+     "v": 15,
+     "dir": "N",
      "racha": null,
      "pp": 0,
      "cielo": "Nubes altas"
@@ -1268,47 +1302,57 @@
     {
      "f": "2026-12-28",
      "max": 17,
-     "min": 3,
-     "v": 15,
-     "dir": "NE",
+     "min": 4,
+     "v": 10,
+     "dir": "E",
      "racha": null,
-     "pp": 10,
-     "cielo": "Intervalos nubosos"
+     "pp": 0,
+     "cielo": "Poco nuboso"
     },
     {
      "f": "2026-12-29",
-     "max": 16,
+     "max": 17,
      "min": 1,
      "v": 0,
      "dir": "C",
      "racha": null,
-     "pp": 5,
-     "cielo": "Poco nuboso"
+     "pp": 0,
+     "cielo": "Nubes altas"
     },
     {
      "f": "2026-12-30",
-     "max": 15,
+     "max": 16,
      "min": 2,
      "v": 0,
      "dir": "C",
      "racha": null,
-     "pp": 40,
-     "cielo": "Intervalos nubosos"
+     "pp": 5,
+     "cielo": "Nubes altas"
     },
     {
      "f": "2026-12-31",
-     "max": 13,
-     "min": 1,
-     "v": 0,
-     "dir": "C",
+     "max": 15,
+     "min": 3,
+     "v": 10,
+     "dir": "O",
      "racha": null,
-     "pp": 35,
+     "pp": 10,
      "cielo": "Nuboso"
+    },
+    {
+     "f": "2027-01-01",
+     "max": 14,
+     "min": -2,
+     "v": 5,
+     "dir": "E",
+     "racha": null,
+     "pp": 0,
+     "cielo": "Poco nuboso"
     }
    ],
    "id": "23005",
    "avisos": [],
-   "avisosLeido": "2026-12-25T16:49Z"
+   "avisosLeido": "2026-12-26T14:15Z"
   }
  }
 }
