@@ -11,7 +11,7 @@
    "pct": 41.01
   },
   "fuente": "embalses.net (SAIH)",
-  "leido": "2026-12-26T14:15Z",
+  "leido": "2026-12-27T13:06Z",
   "hist": [
    [
     "2026-11-30T00:00",
@@ -581,18 +581,18 @@
   ]
  },
  "jandula": {
-  "pct": 56.38,
+  "pct": 56.4,
   "hm3": 183.3,
   "capacidad": 325.0,
-  "fecha": "2026-12-26",
-  "hora": "14:00",
+  "fecha": "2026-12-27",
+  "hora": "13:00",
   "semanal": {
    "fecha": "2026-12-21",
    "hm3": 183.0,
    "pct": 56.31
   },
   "fuente": "embalses.net (SAIH)",
-  "leido": "2026-12-26T14:15Z",
+  "leido": "2026-12-27T13:06Z",
   "hist": [
    [
     "2026-11-30T00:00",
@@ -1165,6 +1165,11 @@
     56.38
    ],
    [
+    "2026-12-26T06:00",
+    183.28,
+    56.38
+   ],
+   [
     "2026-12-26T07:00",
     183.26,
     56.38
@@ -1183,31 +1188,51 @@
     "2026-12-26T14:00",
     183.26,
     56.38
+   ],
+   [
+    "2026-12-26T18:00",
+    183.29,
+    56.38
+   ],
+   [
+    "2026-12-27T00:00",
+    183.29,
+    56.38
+   ],
+   [
+    "2026-12-27T06:00",
+    183.32,
+    56.39
+   ],
+   [
+    "2026-12-27T11:00",
+    183.3,
+    56.39
+   ],
+   [
+    "2026-12-27T12:00",
+    183.28,
+    56.38
+   ],
+   [
+    "2026-12-27T13:00",
+    183.33,
+    56.4
    ]
   ]
  },
  "aemet": {
   "caspe": {
    "nombre": "Caspe",
-   "elaborado": "2026-12-26T13:01:10",
+   "elaborado": "2026-12-27T09:59:08",
    "dias": [
-    {
-     "f": "2026-12-26",
-     "max": 16,
-     "min": 4,
-     "v": 15,
-     "dir": "SO",
-     "racha": null,
-     "pp": 0,
-     "cielo": "Nubes altas"
-    },
     {
      "f": "2026-12-27",
      "max": 15,
      "min": 8,
-     "v": 40,
+     "v": 45,
      "dir": "O",
-     "racha": 60,
+     "racha": 65,
      "pp": 0,
      "cielo": "Nubes altas"
     },
@@ -1217,17 +1242,17 @@
      "min": 9,
      "v": 25,
      "dir": "O",
-     "racha": 40,
+     "racha": 35,
      "pp": 0,
      "cielo": "Poco nuboso"
     },
     {
      "f": "2026-12-29",
-     "max": 16,
-     "min": 5,
+     "max": 15,
+     "min": 4,
      "v": 20,
      "dir": "O",
-     "racha": null,
+     "racha": 35,
      "pp": 0,
      "cielo": "Nuboso"
     },
@@ -1238,7 +1263,7 @@
      "v": 5,
      "dir": "NE",
      "racha": null,
-     "pp": 10,
+     "pp": 0,
      "cielo": "Muy nuboso"
     },
     {
@@ -1247,19 +1272,29 @@
      "min": 5,
      "v": 20,
      "dir": "O",
-     "racha": 45,
-     "pp": 15,
+     "racha": 50,
+     "pp": 25,
      "cielo": "Intervalos nubosos"
     },
     {
      "f": "2027-01-01",
-     "max": 13,
+     "max": 15,
      "min": 5,
-     "v": 35,
+     "v": 25,
      "dir": "O",
-     "racha": 65,
-     "pp": 20,
-     "cielo": "Nuboso"
+     "racha": 70,
+     "pp": 35,
+     "cielo": "Intervalos nubosos"
+    },
+    {
+     "f": "2027-01-02",
+     "max": 9,
+     "min": 5,
+     "v": 5,
+     "dir": "SO",
+     "racha": null,
+     "pp": 55,
+     "cielo": "Cubierto con lluvia escasa"
     }
    ],
    "id": "50074",
@@ -1268,51 +1303,513 @@
      "nivel": "amarillo",
      "que": "Aviso de vientos de nivel amarillo",
      "zona": "Ribera del Ebro de Zaragoza",
-     "ini": "2026-12-27T12:00:00+01:00",
+     "ini": "2026-12-27T10:00:00+01:00",
      "fin": "2026-12-27T23:59:59+01:00",
      "txt": "Rachas máximas: 70 km/h. Viento del noroeste."
     }
    ],
-   "avisosLeido": "2026-12-26T14:15Z"
+   "avisosLeido": "2026-12-27T13:06Z",
+   "horas": [
+    {
+     "t": "2026-12-27T08:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 69,
+     "v": 29,
+     "dir": "O",
+     "racha": 41
+    },
+    {
+     "t": "2026-12-27T09:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 71,
+     "v": 27,
+     "dir": "O",
+     "racha": 39
+    },
+    {
+     "t": "2026-12-27T10:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 71,
+     "v": 27,
+     "dir": "O",
+     "racha": 46
+    },
+    {
+     "t": "2026-12-27T11:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 69,
+     "v": 32,
+     "dir": "O",
+     "racha": 55
+    },
+    {
+     "t": "2026-12-27T12:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 68,
+     "v": 38,
+     "dir": "O",
+     "racha": 65
+    },
+    {
+     "t": "2026-12-27T13:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 14,
+     "hr": 59,
+     "v": 45,
+     "dir": "O",
+     "racha": 68
+    },
+    {
+     "t": "2026-12-27T14:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 14,
+     "hr": 57,
+     "v": 46,
+     "dir": "O",
+     "racha": 67
+    },
+    {
+     "t": "2026-12-27T15:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 54,
+     "v": 45,
+     "dir": "NO",
+     "racha": 65
+    },
+    {
+     "t": "2026-12-27T16:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 55,
+     "v": 42,
+     "dir": "NO",
+     "racha": 60
+    },
+    {
+     "t": "2026-12-27T17:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 58,
+     "v": 35,
+     "dir": "O",
+     "racha": 49
+    },
+    {
+     "t": "2026-12-27T18:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 63,
+     "v": 31,
+     "dir": "O",
+     "racha": 45
+    },
+    {
+     "t": "2026-12-27T19:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 67,
+     "v": 28,
+     "dir": "O",
+     "racha": 42
+    },
+    {
+     "t": "2026-12-27T20:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 69,
+     "v": 29,
+     "dir": "O",
+     "racha": 42
+    },
+    {
+     "t": "2026-12-27T21:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 72,
+     "v": 29,
+     "dir": "O",
+     "racha": 41
+    },
+    {
+     "t": "2026-12-27T22:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 75,
+     "v": 27,
+     "dir": "O",
+     "racha": 39
+    },
+    {
+     "t": "2026-12-27T23:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 77,
+     "v": 23,
+     "dir": "O",
+     "racha": 32
+    },
+    {
+     "t": "2026-12-28T00:00",
+     "cielo": "Nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 79,
+     "v": 20,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-28T01:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 80,
+     "v": 17,
+     "dir": "O",
+     "racha": 28
+    },
+    {
+     "t": "2026-12-28T02:00",
+     "cielo": "Nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 83,
+     "v": 19,
+     "dir": "O",
+     "racha": 28
+    },
+    {
+     "t": "2026-12-28T03:00",
+     "cielo": "Nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 89,
+     "v": 19,
+     "dir": "O",
+     "racha": 28
+    },
+    {
+     "t": "2026-12-28T04:00",
+     "cielo": "Nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 93,
+     "v": 19,
+     "dir": "O",
+     "racha": 27
+    },
+    {
+     "t": "2026-12-28T05:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 93,
+     "v": 19,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-28T06:00",
+     "cielo": "Nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 91,
+     "v": 20,
+     "dir": "O",
+     "racha": 30
+    },
+    {
+     "t": "2026-12-28T07:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 90,
+     "v": 20,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-28T08:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 92,
+     "v": 20,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-28T09:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 90,
+     "v": 20,
+     "dir": "O",
+     "racha": 31
+    },
+    {
+     "t": "2026-12-28T10:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 87,
+     "v": 21,
+     "dir": "O",
+     "racha": 31
+    },
+    {
+     "t": "2026-12-28T11:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 79,
+     "v": 21,
+     "dir": "O",
+     "racha": 31
+    },
+    {
+     "t": "2026-12-28T12:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 14,
+     "hr": 72,
+     "v": 20,
+     "dir": "O",
+     "racha": 35
+    },
+    {
+     "t": "2026-12-28T13:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 64,
+     "v": 24,
+     "dir": "O",
+     "racha": 39
+    },
+    {
+     "t": "2026-12-28T14:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 63,
+     "v": 26,
+     "dir": "O",
+     "racha": 39
+    },
+    {
+     "t": "2026-12-28T15:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 61,
+     "v": 26,
+     "dir": "O",
+     "racha": 38
+    },
+    {
+     "t": "2026-12-28T16:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 59,
+     "v": 26,
+     "dir": "O",
+     "racha": 38
+    },
+    {
+     "t": "2026-12-28T17:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 64,
+     "v": 23,
+     "dir": "O",
+     "racha": 32
+    },
+    {
+     "t": "2026-12-28T18:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 14,
+     "hr": 68,
+     "v": 22,
+     "dir": "O",
+     "racha": 32
+    },
+    {
+     "t": "2026-12-28T19:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 74,
+     "v": 23,
+     "dir": "O",
+     "racha": 33
+    },
+    {
+     "t": "2026-12-28T20:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 74,
+     "v": 23,
+     "dir": "O",
+     "racha": 34
+    },
+    {
+     "t": "2026-12-28T21:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 79,
+     "v": 22,
+     "dir": "O",
+     "racha": 32
+    },
+    {
+     "t": "2026-12-28T22:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 79,
+     "v": 22,
+     "dir": "O",
+     "racha": 32
+    },
+    {
+     "t": "2026-12-28T23:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 79,
+     "v": 21,
+     "dir": "O",
+     "racha": 30
+    },
+    {
+     "t": "2026-12-29T00:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 78,
+     "v": 21,
+     "dir": "O",
+     "racha": 31
+    },
+    {
+     "t": "2026-12-29T01:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 78,
+     "v": 21,
+     "dir": "O",
+     "racha": 30
+    },
+    {
+     "t": "2026-12-29T02:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 80,
+     "v": 19,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-29T03:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 80,
+     "v": 20,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-29T04:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 80,
+     "v": 20,
+     "dir": "O",
+     "racha": 29
+    },
+    {
+     "t": "2026-12-29T05:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 80,
+     "v": 18,
+     "dir": "SO",
+     "racha": 25
+    },
+    {
+     "t": "2026-12-29T06:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 9,
+     "hr": 80,
+     "v": 17,
+     "dir": "SO",
+     "racha": 26
+    }
+   ]
   },
   "jandula": {
    "nombre": "Andújar",
-   "elaborado": "2026-12-26T13:01:10",
+   "elaborado": "2026-12-27T09:59:08",
    "dias": [
     {
-     "f": "2026-12-26",
-     "max": 18,
-     "min": 1,
-     "v": 10,
-     "dir": "SE",
-     "racha": null,
-     "pp": 0,
-     "cielo": "Despejado"
-    },
-    {
      "f": "2026-12-27",
-     "max": 19,
+     "max": 18,
      "min": 0,
-     "v": 15,
+     "v": 5,
      "dir": "N",
-     "racha": null,
-     "pp": 0,
-     "cielo": "Nubes altas"
-    },
-    {
-     "f": "2026-12-28",
-     "max": 17,
-     "min": 4,
-     "v": 10,
-     "dir": "E",
      "racha": null,
      "pp": 0,
      "cielo": "Poco nuboso"
     },
     {
+     "f": "2026-12-28",
+     "max": 18,
+     "min": 4,
+     "v": 15,
+     "dir": "E",
+     "racha": null,
+     "pp": 0,
+     "cielo": "Nubes altas"
+    },
+    {
      "f": "2026-12-29",
      "max": 17,
-     "min": 1,
+     "min": 2,
      "v": 0,
      "dir": "C",
      "racha": null,
@@ -1321,38 +1818,520 @@
     },
     {
      "f": "2026-12-30",
-     "max": 16,
+     "max": 15,
      "min": 2,
-     "v": 0,
-     "dir": "C",
+     "v": 5,
+     "dir": "O",
      "racha": null,
-     "pp": 5,
-     "cielo": "Nubes altas"
+     "pp": 20,
+     "cielo": "Intervalos nubosos"
     },
     {
      "f": "2026-12-31",
      "max": 15,
-     "min": 3,
+     "min": 2,
      "v": 10,
      "dir": "O",
      "racha": null,
-     "pp": 10,
+     "pp": 30,
      "cielo": "Nuboso"
     },
     {
      "f": "2027-01-01",
-     "max": 14,
-     "min": -2,
-     "v": 5,
-     "dir": "E",
+     "max": 13,
+     "min": 0,
+     "v": 15,
+     "dir": "O",
      "racha": null,
-     "pp": 0,
-     "cielo": "Poco nuboso"
+     "pp": 15,
+     "cielo": "Intervalos nubosos"
+    },
+    {
+     "f": "2027-01-02",
+     "max": 13,
+     "min": 4,
+     "v": 20,
+     "dir": "SO",
+     "racha": null,
+     "pp": 55,
+     "cielo": "Cubierto con lluvia escasa"
     }
    ],
    "id": "23005",
    "avisos": [],
-   "avisosLeido": "2026-12-26T14:15Z"
+   "avisosLeido": "2026-12-27T13:06Z",
+   "horas": [
+    {
+     "t": "2026-12-27T08:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 1,
+     "hr": 89,
+     "v": 8,
+     "dir": "S",
+     "racha": 10
+    },
+    {
+     "t": "2026-12-27T09:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 2,
+     "hr": 82,
+     "v": 7,
+     "dir": "S",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-27T10:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 3,
+     "hr": 77,
+     "v": 3,
+     "dir": "E",
+     "racha": 5
+    },
+    {
+     "t": "2026-12-27T11:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 59,
+     "v": 2,
+     "dir": "SE",
+     "racha": 7
+    },
+    {
+     "t": "2026-12-27T12:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 47,
+     "v": 4,
+     "dir": "SE",
+     "racha": 13
+    },
+    {
+     "t": "2026-12-27T13:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 39,
+     "v": 6,
+     "dir": "E",
+     "racha": 14
+    },
+    {
+     "t": "2026-12-27T14:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 33,
+     "v": 6,
+     "dir": "E",
+     "racha": 13
+    },
+    {
+     "t": "2026-12-27T15:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 29,
+     "v": 5,
+     "dir": "E",
+     "racha": 12
+    },
+    {
+     "t": "2026-12-27T16:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 17,
+     "hr": 27,
+     "v": 4,
+     "dir": "E",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-27T17:00",
+     "cielo": "Despejado",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 36,
+     "v": 2,
+     "dir": "NE",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-27T18:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 70,
+     "v": 6,
+     "dir": "N",
+     "racha": 10
+    },
+    {
+     "t": "2026-12-27T19:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 57,
+     "v": 7,
+     "dir": "N",
+     "racha": 23
+    },
+    {
+     "t": "2026-12-27T20:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 9,
+     "hr": 44,
+     "v": 15,
+     "dir": "N",
+     "racha": 22
+    },
+    {
+     "t": "2026-12-27T21:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 8,
+     "hr": 55,
+     "v": 9,
+     "dir": "SE",
+     "racha": 14
+    },
+    {
+     "t": "2026-12-27T22:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 60,
+     "v": 10,
+     "dir": "SE",
+     "racha": 13
+    },
+    {
+     "t": "2026-12-27T23:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 58,
+     "v": 8,
+     "dir": "SE",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T00:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 63,
+     "v": 8,
+     "dir": "SE",
+     "racha": 10
+    },
+    {
+     "t": "2026-12-28T01:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 66,
+     "v": 6,
+     "dir": "SE",
+     "racha": 10
+    },
+    {
+     "t": "2026-12-28T02:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 67,
+     "v": 8,
+     "dir": "SE",
+     "racha": 12
+    },
+    {
+     "t": "2026-12-28T03:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 72,
+     "v": 9,
+     "dir": "SE",
+     "racha": 14
+    },
+    {
+     "t": "2026-12-28T04:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 79,
+     "v": 10,
+     "dir": "SE",
+     "racha": 14
+    },
+    {
+     "t": "2026-12-28T05:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 83,
+     "v": 9,
+     "dir": "SE",
+     "racha": 12
+    },
+    {
+     "t": "2026-12-28T06:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 5,
+     "hr": 87,
+     "v": 8,
+     "dir": "SE",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T07:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 5,
+     "hr": 88,
+     "v": 8,
+     "dir": "SE",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T08:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 5,
+     "hr": 89,
+     "v": 8,
+     "dir": "SE",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T09:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 81,
+     "v": 8,
+     "dir": "SE",
+     "racha": 13
+    },
+    {
+     "t": "2026-12-28T10:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 77,
+     "v": 8,
+     "dir": "SE",
+     "racha": 12
+    },
+    {
+     "t": "2026-12-28T11:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 10,
+     "hr": 66,
+     "v": 6,
+     "dir": "E",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T12:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 12,
+     "hr": 59,
+     "v": 4,
+     "dir": "E",
+     "racha": 26
+    },
+    {
+     "t": "2026-12-28T13:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 48,
+     "v": 15,
+     "dir": "E",
+     "racha": 27
+    },
+    {
+     "t": "2026-12-28T14:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 16,
+     "hr": 44,
+     "v": 12,
+     "dir": "E",
+     "racha": 22
+    },
+    {
+     "t": "2026-12-28T15:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 17,
+     "hr": 41,
+     "v": 11,
+     "dir": "E",
+     "racha": 20
+    },
+    {
+     "t": "2026-12-28T16:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 17,
+     "hr": 37,
+     "v": 9,
+     "dir": "E",
+     "racha": 16
+    },
+    {
+     "t": "2026-12-28T17:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 15,
+     "hr": 42,
+     "v": 6,
+     "dir": "E",
+     "racha": 11
+    },
+    {
+     "t": "2026-12-28T18:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 13,
+     "hr": 49,
+     "v": 2,
+     "dir": "NE",
+     "racha": 10
+    },
+    {
+     "t": "2026-12-28T19:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 11,
+     "hr": 68,
+     "v": 7,
+     "dir": "N",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-28T20:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 9,
+     "hr": 74,
+     "v": 4,
+     "dir": "O",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-28T21:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 8,
+     "hr": 75,
+     "v": 6,
+     "dir": "O",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-28T22:00",
+     "cielo": "Poco nuboso",
+     "mm": 0.0,
+     "temp": 7,
+     "hr": 82,
+     "v": 6,
+     "dir": "SO",
+     "racha": 7
+    },
+    {
+     "t": "2026-12-28T23:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 85,
+     "v": 5,
+     "dir": "O",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-29T00:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 6,
+     "hr": 89,
+     "v": 5,
+     "dir": "O",
+     "racha": 6
+    },
+    {
+     "t": "2026-12-29T01:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 5,
+     "hr": 91,
+     "v": 5,
+     "dir": "SE",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-29T02:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 5,
+     "hr": 93,
+     "v": 6,
+     "dir": "E",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-29T03:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 4,
+     "hr": 94,
+     "v": 7,
+     "dir": "SE",
+     "racha": 9
+    },
+    {
+     "t": "2026-12-29T04:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 4,
+     "hr": 97,
+     "v": 5,
+     "dir": "SE",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-29T05:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 3,
+     "hr": 99,
+     "v": 6,
+     "dir": "S",
+     "racha": 8
+    },
+    {
+     "t": "2026-12-29T06:00",
+     "cielo": "Nubes altas",
+     "mm": 0.0,
+     "temp": 3,
+     "hr": 99,
+     "v": 5,
+     "dir": "S",
+     "racha": 6
+    }
+   ]
   }
  }
 }

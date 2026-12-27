@@ -26,6 +26,18 @@ async function aemet(){
   try{ const r=await fetch((JD?'../':'')+'niveles.json',{cache:'no-cache'}); if (r.ok){ const a=((await r.json()).aemet||{})[JD?'jandula':'caspe']; if (a && a.dias) SS('Aemet',a); } }catch(e){}
   return S('Aemet',null);
 }
+// Reserva: si no hay previsión de Open-Meteo que cubra esta hora (su servidor corta por exceso de uso), se usa la de AEMET hora a hora
+const NUB={'despejado':5,'poco nuboso':25,'nubes altas':40,'intervalos nubosos':50,'nuboso':75,'muy nuboso':90,'cubierto':100}, GR={N:0,NE:45,E:90,SE:135,S:180,SO:225,O:270,NO:315};
+const cubre = (j,k)=>{ const h=j&&j.hourly; return !!(h && h.time && h.time.some((t,i)=>Math.abs(new Date(t).getTime()-Date.now())<=2*3600e3 && h[k][i]!=null)); };
+function respaldo(a){
+  const X=a&&a.horas; if (!X || !X.some(x=>Math.abs(new Date(x.t).getTime()-Date.now())<=2*3600e3)) return false;
+  const w=S('wx2',null), tm=S('tm',null), nub=c=>{ c=(c||'').toLowerCase(); const k=Object.keys(NUB).sort((p,q)=>q.length-p.length).find(n=>c.startsWith(n)); return k?NUB[k]:c?95:null; }, fuente=`AEMET para ${a.nombre||'el municipio'}, hora a hora`; let puesto=false;
+  const col=f=>X.map(f), dir=col(x=>GR[x.dir]??0), lluvia=col(x=>x.mm||0), racha=col(x=>x.racha??x.v), v=col(x=>x.v), t=col(x=>x.t);
+  if (!cubre(w,'wind_speed_10m') || w._fuente){ SS('wx2',{...(w&&w.daily?{daily:w.daily}:{}), hourly:{time:t, wind_speed_10m:v, wind_direction_10m:dir, wind_gusts_10m:racha, cloud_cover:col(x=>nub(x.cielo)), pressure_msl:col(()=>null), temperature_2m:col(x=>x.temp??null), precipitation:lluvia}, _t:0, _hecha:a.elaborado, _fuente:fuente}); puesto=true; }
+  if (!cubre(tm,'wind_gusts_10m') || tm._fuente) SS('tm',{hourly:{time:t, weather_code:col(x=>/tormenta/i.test(x.cielo||'')?95:0), wind_gusts_10m:racha, wind_speed_10m:v, precipitation:lluvia}, _t:new Date(a.elaborado).getTime()||0, _fuente:fuente});
+  return puesto;
+}
+function repinta(){ try{ drawWx(); }catch(e){} try{ D2().pintaViento(); }catch(e){} try{ window.btTermo&&btTermo.actualiza(); }catch(e){} try{ window.btDebug&&btDebug.revisaTormenta(false); }catch(e){} }
 function pintaAemet(a){
   const el=$('ofAemet'); if (!a || !a.dias){ el.textContent='Todavía no hay predicción de AEMET guardada: abre la app una vez con conexión.'; return; }
   const hoy=diaLocal(), D=a.dias.filter(d=>d.f>=hoy), col={amarillo:'#f9a825',naranja:'#ef6c00',rojo:'#c62828'}, v=x=>x==null?'–':x;
@@ -111,11 +123,13 @@ async function estado(){
   const sg=S('SatG',{}); mas('sat', !!(sg.tur&&sg.tmp), sg.tur&&sg.tmp ? `Satélite: claridad del ${dia(sg.tur.r.dia,{day:'numeric',month:'short'})} y temperatura del ${dia(sg.tmp.r.dia,{day:'numeric',month:'short'})}` : 'Satélite (claridad y temperatura del agua)');
   // previsión: hasta qué día llega de verdad lo guardado
   const w=S('wx2',null), h=w&&w.hourly; let fin=null; if (h&&h.temperature_2m) h.time.forEach((t,i)=>{ if (h.wind_speed_10m[i]!=null) fin=t; });
-  const quedan=fin?(new Date(fin)-Date.now())/864e5:0; mas('prev', quedan>2, quedan>0 ? `Previsión hasta el ${dia(fin.slice(0,10),{weekday:'short',day:'numeric',month:'short'})} (descargada el ${cuando(w._t)})` : 'Previsión del tiempo');
+  const quedan=fin?(new Date(fin)-Date.now())/864e5:0; mas('prev', quedan>1, quedan>0 ? `Previsión${w._fuente?' de reserva (AEMET)':''} hasta el ${dia(fin.slice(0,10),{weekday:'short',day:'numeric',month:'short'})} (${w._fuente?'elaborada':'descargada'} el ${cuando(w._t||w._hecha)})` : 'Previsión del tiempo');
   const a=S('Aemet',null), ua=a&&a.dias&&a.dias.length?a.dias[a.dias.length-1].f:null; mas('aemet', !!ua && ua>diaLocal(), ua ? `AEMET hasta el ${dia(ua)}` : 'AEMET');
   const M=acuerdo(S('Mod',null)); mas('mod', M.length>1, M.length ? `Comparación de modelos hasta el ${dia(M[M.length-1].t)}` : 'Comparación de modelos');
   const nf=YEARS.filter(y=>g['foto/'+y]).length;
-  el.innerHTML=R.map(x=>`<div class="ofL">${x.ok?'✅':'⬜'} ${esc(x.t)}</div>`).join('')+`<div class="ofL">${nf?'✅':'➖'} Fotos de otros años: ${nf} de ${YEARS.length} (opcional, en 🗺 Capas)</div>`
+  // en el iPhone, el icono de la pantalla de inicio y Safari guardan cada uno lo suyo
+  const safari=/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+  el.innerHTML=(safari?'<div class="ofAv" style="border-color:#ef6c00"><b>Estás en Safari, no en el icono de la app.</b> Lo que descargues aquí no pasa al icono. Pulsa Compartir → «Añadir a pantalla de inicio», abre la app desde el icono y descárgalo todo allí.</div>':'')+R.map(x=>`<div class="ofL">${x.ok?'✅':'⬜'} ${esc(x.t)}</div>`).join('')+`<div class="ofL">${nf?'✅':'➖'} Fotos de otros años: ${nf} de ${YEARS.length} (opcional, en 🗺 Capas)</div>`
     + (R.every(x=>x.ok) ? '<div class="ofL"><b>Todo listo.</b></div>' : '<div class="ofL"><b>Pulsa «Descargar todo» con wifi</b> para completar lo que falta.</div>');
   return R;
 }
@@ -123,6 +137,7 @@ async function previsiones(forzar){
   const T=[aemet().then(pintaAemet), modelos(forzar).then(pintaMod)];
   if (forzar) T.push(D2().wxData&&D2().wxData(true), D3().cargaWx3&&D3().cargaWx3(true).then(()=>D3().pintaNiebla&&D3().pintaNiebla()), window.btDebug&&btDebug.revisaTormenta&&btDebug.revisaTormenta(true), D3().clima&&D3().clima());
   await Promise.all(T);
+  if (respaldo(S('Aemet',null))) repinta();
 }
 // lo que «Descargar todo» añade a los mapas
 async function prepara(){
@@ -143,5 +158,5 @@ async function borra(){ await caches.delete(EXTRA); ['IgnG','SatG','SatNivG'].fo
 pintaAemet(S('Aemet',null)); pintaMod(S('Mod',null)); anios(); mtns();
 setTimeout(async()=>{ await previsiones(false); await estado(); }, 2500);
 addEventListener('online', ()=>setTimeout(async()=>{ await previsiones(true); await estado(); }, 1500));
-window.btOffline = {estado, prepara, guardaIgn, urlsIgn, acuerdo, borra, pintaAemet, pintaMod, fotos, EXTRA};
+window.btOffline = {respaldo, estado, prepara, guardaIgn, urlsIgn, acuerdo, borra, pintaAemet, pintaMod, fotos, EXTRA};
 })();

@@ -753,13 +753,13 @@ async function drawWx(){
     const h=j.hourly, now=new Date(), rows=[];
     for(let i=0;i<h.time.length;i+=3){
       const hh=h.time[i].slice(11,16);
-      rows.push(`<tr><td>${hh}</td><td><span style="display:inline-block;transform:rotate(${h.wind_direction_10m[i]+180}deg)">⬆</span> ${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (${Math.round(h.wind_gusts_10m[i])})</td><td>${Math.round(h.pressure_msl[i])}</td><td>${Math.round(h.temperature_2m[i])}°</td><td>${h.cloud_cover[i]}%</td><td>${h.precipitation[i]||''}</td></tr>`);
+      rows.push(`<tr><td>${hh}</td><td><span style="display:inline-block;transform:rotate(${h.wind_direction_10m[i]+180}deg)">⬆</span> ${dirTxt(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} (${Math.round(h.wind_gusts_10m[i])})</td><td>${h.pressure_msl[i]==null?'–':Math.round(h.pressure_msl[i])}</td><td>${Math.round(h.temperature_2m[i])}°</td><td>${h.cloud_cover[i]}%</td><td>${h.precipitation[i]||''}</td></tr>`);
     }
     lastWx = j;
     const p=h.pressure_msl, tr=p[p.length-1]-p[0];
-    el.innerHTML = `Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`+
+    el.innerHTML = (p[0]==null?'Sin dato de presión':`Presión ${tr>1.5?'subiendo ↗':tr<-1.5?'bajando ↘ (suele activar al pez)':'estable →'} (${tr>0?'+':''}${tr.toFixed(1)} hPa en el día)`)+
       `<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:4px"><tr><th>h</th><th>Viento km/h (racha)</th><th>hPa</th><th>T</th><th>Nub.</th><th>mm</th></tr>${rows.join('')}</table>`+
-      `<div class="hint">Previsión de Open-Meteo para el centro del embalse${j._cache?` (guardada${j._t?' el '+new Date(j._t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}; no necesita conexión)`:''}.</div>`;
+      `<div class="hint">Previsión de ${j._fuente||'Open-Meteo para el centro del embalse'}${j._cache?` (guardada${j._t?' el '+new Date(j._t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}; no necesita conexión)`:''}.</div>`;
   };
   // primero lo guardado (el día suelto o la previsión de 16 días, lo más reciente): se ve al momento aunque no haya cobertura
   const dia=wxDate.value, suelto=store.get(key,null), larga=wxGuardada(dia), g=(suelto&&larga) ? ((larga._t||0)>(suelto._t||0)?larga:suelto) : (suelto||larga);
@@ -775,7 +775,7 @@ function wxGuardada(dia){
   const j=store.get(STKEY+'wx2',null), h=j&&j.hourly; if (!h || !h.temperature_2m || !h.precipitation) return null;
   const a=h.time.findIndex(t=>t.startsWith(dia)); if (a<0) return null; let b=a; while (b<h.time.length && h.time[b].startsWith(dia)) b++;
   const o={}; for (const k in h) o[k]=h[k].slice(a,b);
-  return o.pressure_msl.some(v=>v==null) || o.wind_speed_10m.some(v=>v==null) ? null : {hourly:o, _t:j._t};
+  return o.wind_speed_10m.some(v=>v==null) ? null : {hourly:o, _t:j._t, _fuente:j._fuente, _hecha:j._hecha};
 }
 wxDate.onchange = ()=>{ drawSunMoon(); drawWx(); }; document.getElementById('wxGo').onclick = ()=>{ drawSunMoon(); drawWx(); };
 drawSunMoon(); drawWx();
@@ -1079,7 +1079,8 @@ function updNav(){
     const eta = '';
     const etaTxt = `⏱ ${fmtMin(min)} · llegas a las ${new Date(Date.now()+min*6e4).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})} <span style="opacity:.8;font-weight:400">(${moving?'a tu velocidad':'a '+cru+' km/h de crucero'})</span>`;
     const spdBox = `<div class="nvS"><b>${navSpd!=null?Math.round(navSpd*3.6):'–'}</b><span>km/h</span></div>`;
-    box.innerHTML = `<div class="nvRow"><div class="nvArr" style="transform:rotate(${moving?rel:b}deg)">⬆</div><div><div class="nvD">${fmtD(r.rest)}</div><div>${turn}${last?'':' · próximo giro a '+fmtD(dn)}</div><div class="nvE">${etaTxt}</div><div class="nvT">${nm} · ruta por el agua (cota ${navRoute.level.toFixed(1)} m)</div></div>${spdBox}${x}</div>`;
+    box.innerHTML = `<div class="nvRow"><div class="nvArr" style="transform:rotate(${moving?rel:b}deg)">⬆</div><div><div class="nvD">${fmtD(r.rest)}</div><div>${turn}${last?'':' · próximo giro a '+fmtD(dn)}</div></div>${spdBox}${x}</div><div class="nvE">${etaTxt}</div><div class="nvT">${nm} · ruta por el agua (cota ${navRoute.level.toFixed(1)} m)</div>`;
+    if (r.rest<(navTarget.arr?60:20)) box.innerHTML = `<div class="nvRow"><div class="nvArr">✅</div><div><div class="nvD" style="font-size:18px">Has llegado</div><div class="nvT">${nm}${r.rest>=20?' · a '+fmtD(r.rest):''}</div></div>${x}</div>`;   // en el punto: tarjeta pequeña, sin flecha dando vueltas
     if (r.rest<20 && !navTarget.arr){ navTarget.arr = true; try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){} toast(`✅ Has llegado: ${nm}`); }
   }
   const xb=document.getElementById('nvX'); if (xb) xb.onclick = ()=>document.getElementById('navStop').click();
@@ -1195,7 +1196,9 @@ document.getElementById('gps').onclick = ()=>{
     document.getElementById('coord').innerHTML = fmt(ll[0],ll[1]) + `<br>Rumbo ${heading.toFixed(0)}°${kn} · ±${p.coords.accuracy.toFixed(0)} m`;
     addTrack(ll); updNav(); hudFix(p);
     if(first){ map.setView(ll,17); first=false; } else if (follow.checked) map.panTo(ll,{animate:true});
-  }, err=>alert('No se pudo obtener la posición: '+err.message), {enableHighAccuracy:true, maximumAge:2000});
+  }, err=>{ const ya=Date.now(); if (ya-(window._gpsAv||0)<30000) return; window._gpsAv=ya;   // sin ventanas que bloqueen la pantalla mientras navegas
+    const tt=document.getElementById('toast'), otro=tt && getComputedStyle(tt).display!=='none' && +getComputedStyle(tt).opacity>0;   // si hay otro aviso en pantalla (p. ej. «pon antes el nivel»), se espera a que se lea
+    setTimeout(()=>{ if (lastFix && err.code!==1) return; toast(err.code===1 ? '🛰 El móvil no deja usar la ubicación. En el iPhone: Ajustes → Privacidad y seguridad → Localización → Safari (Sitios web de Safari) → «Al usar la app», con ubicación exacta.' : '🛰 Sin señal de GPS ahora mismo: sigo buscándola. A cielo abierto y sin tapar el móvil.', 9000); }, otro?6500:0); }, {enableHighAccuracy:true, maximumAge:2000});
 };
 
 setTimeout(async()=>{ const t=store.get(STKEY+'GpsOn',0); if (!t || Date.now()-t>12*3600e3 || watch!==null || !navigator.geolocation) return;

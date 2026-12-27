@@ -307,7 +307,8 @@ async function montaAtaque(ll, tipo){
   L.polyline([a.best.p, ll],{color:'#ffd600',weight:3,dashArray:'6 6'}).addTo(ataqueLayer);
   L.marker(a.best.p,{icon:L.divIcon({className:'',html:'<div style="font-size:24px;filter:drop-shadow(0 0 3px #000)">🚤</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(ataqueLayer);
   let tec=null; try{ tec = window.btTecnica ? btTecnica.para({tipo:tipo||'otro', ll, prof:a.prof0}, {fase:(typeof EST!=='undefined'&&EST)?EST.f:undefined}) : null; }catch(e){}
-  window._atq = {boat:a.best.p, struct:ll, bearing:a.best.b, lanza:dir8((a.best.b+180)%360), tec};
+  window._atq = {ts:Date.now(), boat:a.best.p, struct:ll, bearing:a.best.b, lanza:dir8((a.best.b+180)%360), tec};
+  SS('Atq',window._atq);   // guardado: si el móvil cierra la app en segundo plano, al volver sigue sabiendo a qué sitio ibas
   return a;
 }
 // navegar DIRECTO al punto de la barca (desde la Home): al llegar salta solo el panel de cómo pescarla
@@ -336,10 +337,12 @@ function panelAtq(){ let el=document.getElementById('atqPanel'); if(el) return e
   document.body.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch(e){}
   return el; }
 function mostrarTecnica(a){ if(!a||!a.tec) return; try{ map.closePopup(); document.querySelectorAll('.leaflet-popup').forEach(e=>e.remove()); }catch(e){}   // una cosa a la vez: al mostrar cómo pescarla, se cierra el popup de «cómo atacarla»
-  const el=panelAtq();
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>📍 Ya estás en el punto · lanza al ${a.lanza}</b><button onclick="document.getElementById('atqPanel').style.display='none'" style="flex:none;padding:2px 9px">✕</button></div>${a.tec.det}`;
+  const el=panelAtq(), llego = typeof lastFix!=='undefined' && lastFix && distM(lastFix,a.boat)<35;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b>${llego?'📍 Ya estás en el punto · lanza':'🎣 Cuando llegues al punto 🚤, lanza'} al ${a.lanza}</b><button onclick="document.getElementById('atqPanel').style.display='none'" style="flex:none;padding:2px 9px">✕</button></div>${a.tec.det}`;
   el.style.display='block'; el.scrollTop=0; }
 window.btVerTecnica = ()=>{ if(window._atq) mostrarTecnica(window._atq); };
+{ const g=S('Atq',null), nt=store.get(STKEY+'Nav',null);   // viaje a medias de antes de cerrarse la app
+  if (g && g.boat && nt && Math.abs(nt.lat-g.boat[0])<1e-6 && Math.abs(nt.lon-g.boat[1])<1e-6 && Date.now()-g.ts<12*3600e3) window._atq=g; }
 let _atqArr=null; setInterval(()=>{ const a=window._atq; if(!a||!a.boat||typeof lastFix==='undefined'||!lastFix) return;
   if (distM(lastFix,a.boat)<20 && _atqArr!==a.boat.join(',')){ _atqArr=a.boat.join(','); mostrarTecnica(a); } }, 4000);
 map.on('popupopen', e=>{ const el=e.popup.getElement().querySelector('.leaflet-popup-content'); if(!el || el.querySelector('.atq') || /Cómo atacarla/.test(el.textContent)) return; const ll=e.popup.getLatLng();

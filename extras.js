@@ -15,7 +15,7 @@ const dest = (ll,brg,d) => { const r=brg*Math.PI/180; return [ll[0]+d*Math.cos(r
 // ---------- estilos y elementos comunes ----------
 document.head.insertAdjacentHTML('beforeend', `<style>
 #alerta{position:fixed;left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;z-index:1350;background:#c62828;color:#fff;border-radius:14px;padding:10px 14px;font:600 16px/1.3 system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5);display:none}
-#alerta.amb{background:#e65100}#alerta small{display:block;font-weight:400;font-size:13px;opacity:.9}
+#alerta.amb{background:#e65100}body:has(#atqPanel[style*="display: block"]) #alerta{bottom:calc(46vh + 98px + env(safe-area-inset-bottom))}#alerta small{display:block;font-weight:400;font-size:13px;opacity:.9}
 #alerta button{float:right;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:2px 8px;margin-left:8px;font-size:16px}
 #mideBox{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:1360;background:#1a237e;color:#fff;border-radius:14px;padding:8px 12px;font:15px/1.3 system-ui;box-shadow:0 4px 16px rgba(0,0,0,.5);display:none;text-align:center;max-width:calc(100% - 140px)}
 #mideBox button{margin:6px 4px 0;border:0;border-radius:8px;padding:5px 10px;font:inherit}

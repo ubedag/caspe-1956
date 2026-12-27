@@ -76,6 +76,24 @@ def prediccion(cod):
     try: nombre = nombre.encode('latin-1').decode('utf-8')   # AEMET manda algunos nombres con doble codificación
     except UnicodeError: pass
     return nombre, raiz.findtext('elaborado'), dias
+def horas(cod):
+    # hora a hora de las próximas ~48 h: reserva de la app si Open-Meteo no responde
+    raiz = ET.fromstring(baja(f'https://www.aemet.es/xml/municipios_h/localidad_h_{cod}.xml')); out = {}
+    dec = lambda x: 0.0 if (x or '').strip() == 'Ip' else (float(x) if re.fullmatch(r'-?\d+(\.\d+)?', (x or '').strip()) else None)
+    for d in raiz.iter('dia'):
+        for e in d:
+            h = e.get('periodo') or ''
+            if len(h) != 2: continue
+            o = out.setdefault(f"{d.get('fecha')[:10]}T{h}:00", {})
+            if e.tag == 'viento': o['v'] = ent(e.findtext('velocidad')); o['dir'] = (e.findtext('direccion') or '').strip()
+            elif e.tag == 'racha_max': o['racha'] = ent(e.text)
+            elif e.tag == 'temperatura': o['temp'] = ent(e.text)
+            elif e.tag == 'humedad_relativa': o['hr'] = ent(e.text)
+            elif e.tag == 'precipitacion': o['mm'] = dec(e.text)
+            elif e.tag == 'estado_cielo': o['cielo'] = e.get('descripcion') or ''
+    r = [{'t': t, **out[t]} for t in sorted(out) if out[t].get('v') is not None]
+    if not r: raise ValueError('AEMET sin horas')
+    return r
 def avisos(area, puntos):
     rss = baja(f'https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_{area}_RSS.xml').decode('utf-8')
     tgz = re.search(r'https://[^<\s]+\.tar\.gz', rss)
@@ -99,9 +117,11 @@ for k, c in AEMET.items():
     r = dict(ae.get(k) or {}); ahora = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
     try: r['nombre'], r['elaborado'], r['dias'] = prediccion(c['id']); r['id'] = c['id']
     except Exception as e: print('ERROR AEMET predicción', k, e, file=sys.stderr)
+    try: r['horas'] = horas(c['id'])
+    except Exception as e: print('ERROR AEMET horas', k, e, file=sys.stderr)
     try: r['avisos'] = avisos(c['area'], c['puntos']); r['avisosLeido'] = ahora
     except Exception as e: print('ERROR AEMET avisos', k, e, file=sys.stderr)
-    if r: ae[k] = r; print('AEMET', k, len(r.get('dias', [])), 'días ·', len(r.get('avisos', [])), 'avisos')
+    if r: ae[k] = r; print('AEMET', k, len(r.get('dias', [])), 'días ·', len(r.get('horas', [])), 'horas ·', len(r.get('avisos', [])), 'avisos')
 if ae: out['aemet'] = ae
 json.dump(out, open('niveles.json', 'w'), ensure_ascii=False, indent=1)
 sys.exit(1 if err == len(EMB) else 0)

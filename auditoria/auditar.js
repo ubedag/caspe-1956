@@ -403,8 +403,8 @@ async function sinConexion(emb, ruta, puerto) {
         niebla: /humedad/.test(T('#nb3')), tipico: /Lo normal/.test(T('#vt3')), tormenta: /(Próximas 3 h|Aviso).*Es de hace 3 días/s.test(T('#torInfo')), motor: c.v != null && c.pres != null && c.nub != null, fecha: diaLocal()}; });
     for (const [k, n] of [['wx', 'previsión por horas'], ['viento', 'viento en la Home'], ['aemet', 'AEMET'], ['mod', 'comparación de modelos'], ['niebla', 'humedad y niebla'], ['tipico', 'viento típico'], ['tormenta', 'alarma de tormenta'], ['motor', 'motor de técnicas con viento, presión y nubes']]) ok(E, `3 días después sin conexión: ${n}`, d3[k], JSON.stringify(d3));
     await p.evaluate(() => { openSheet('tiempo'); }); await p.waitForTimeout(500); await p.screenshot({path: `${CAP}/${emb}_sin_red_tiempo.png`}); await p.evaluate(() => closeSheet());
-    const nav = await p.evaluate(async pt => { goTo(pt[0], pt[1], 'Prueba'); await new Promise(r => setTimeout(r, 1500)); return document.getElementById('navBox').innerText; }, DATOS.puntos[emb]);
-    ok(E, 'ir en barca sin conexión', /\d\s?(m|km)\b/.test(nav) && !/Sin ruta/.test(nav), nav);
+    const nav = await p.evaluate(async pt => { const l = btDebug2.SITIOS().map(x => x.ll).filter(x => distM(x, pt) > 300).sort((a, b) => distM(a, pt) - distM(b, pt))[0]; goTo(l[0], l[1], 'Prueba'); for (let i = 0; i < 40 && !(navRoute && !routing); i++) await new Promise(r => setTimeout(r, 500)); await new Promise(r => setTimeout(r, 500)); return (navRoute && navRoute.pts ? 'ruta de ' + Math.round(navRoute.len) + ' m · ' : 'SIN RUTA · ') + document.getElementById('navBox').innerText; }, DATOS.puntos[emb]);
+    ok(E, 'ir en barca sin conexión: calcula la ruta por el agua a otro sitio', /^ruta de [1-9]\d\d+ m/.test(nav) && /llegas a las/.test(nav), nav.replace(/\n+/g, ' '));
     const tc = await p.evaluate(async () => { const n = catches.length; document.getElementById('fishBtn').click(); await new Promise(r => setTimeout(r, 800));
       await new Promise(r => setTimeout(r, 1500)); const b = document.getElementById('cSave'); if (b && b.offsetParent) b.click(); await new Promise(r => setTimeout(r, 500)); return catches.length - n; });
     ok(E, 'apuntar una captura sin conexión', tc >= 1, `+${tc}`);
@@ -424,11 +424,37 @@ async function sinConexion(emb, ruta, puerto) {
   } finally { await ctx.close(); srv.kill(); fs.rmSync(dir, {recursive: true, force: true}); }
 }
 
+// Primera apertura con Open-Meteo cortado (429): la app tira de la reserva de AEMET, y la Home se completa sola
+async function sinPrevision(browser, emb, ruta) {
+  const E = emb + '·sin Open-Meteo', ctx = await browser.newContext({viewport: {width: 393, height: 852}, isMobile: true, hasTouch: true, timezoneId: 'Europe/Madrid'}), p = await ctx.newPage(), errs = [];
+  try {
+    p.on('pageerror', e => errs.push(e.message));
+    await ctx.route(/open-meteo\.com/, r => r.fulfill({status: 429, json: {error: true}, headers: {'access-control-allow-origin': '*'}}));
+    await ctx.route(/niveles\.json/, r => { const j = JSON.parse(fs.readFileSync(path.join(RAIZ, 'niveles.json')));   // horas alrededor de ahora, para que la prueba valga cualquier día
+      for (const a of Object.values(j.aemet)) a.horas = Array.from({length: 47}, (_, i) => ({t: new Date(Date.now() + (i - 6) * 36e5).toLocaleString('sv-SE', {timeZone: 'Europe/Madrid'}).slice(0, 13).replace(' ', 'T') + ':00', v: 14, dir: 'E', racha: 22, temp: 12, hr: 60, mm: 0, cielo: 'Poco nuboso'}));
+      r.fulfill({json: j}); });
+    await p.goto(`http://localhost:${PORT}/${ruta}`, {waitUntil: 'commit'});
+    const lista = await p.waitForFunction(() => { const h = document.getElementById('btHome'); return h && h.classList.contains('on') && /cota/.test(h.innerText) && /14 km\/h/.test(h.innerText) && [...h.querySelectorAll('.hDonde')].length && [...h.querySelectorAll('.hDonde')].every(e => /presa/.test(e.innerText)); }, null, {timeout: 40000}).then(() => true).catch(() => false);
+    ok(E, 'la Home se completa sola: nivel, viento de AEMET y dónde está cada sitio', lista, (await p.$eval('#btHome', e => e.innerText)).replace(/\n+/g, ' / ').slice(0, 200));
+    const r = await p.evaluate(async () => { btHome.cerrar(); await new Promise(x => setTimeout(x, 400)); const a = document.getElementById('btHomeBtn').getBoundingClientRect(), b = document.getElementById('chip').getBoundingClientRect(), m = STKEY === 'jd' ? [38.2256, -3.9739] : [41.3692, 0.2726], c = await btDebug3.contextoAgua(m[0], m[1]);
+      return {pisa: !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), km: c && c.km, tor: document.getElementById('torInfo').innerText, wx: document.getElementById('wx').innerText.includes('AEMET')}; });
+    ok(E, 'el botón «Hoy» no queda tapado', !r.pisa); ok(E, 'los kilómetros se cuentan desde el muro de la presa', r.km != null && r.km < 0.15, r.km + ' km');
+    const n = await p.evaluate(async () => { const pa = () => { const e = document.getElementById('atqPanel'); return e && e.style.display === 'block' ? e.getBoundingClientRect() : null; }, w = ms => new Promise(x => setTimeout(x, ms));
+      let q = btTermo.HOY.zonas[0].ll; await btAtaque(q[0], q[1]); await w(1500); const a = window._atq; if (!a) return {err: 'sin ataque'};
+      lastFix = a.boat; await RUTA.load(); goTo(a.boat[0], a.boat[1], 'Posición de ataque'); await w(5500); lastFix = a.boat; updNav(); await w(5000);
+      let al = document.getElementById('alerta'); if (!al) { al = document.createElement('div'); al.id = 'alerta'; al.textContent = '⚠️ Poca agua'; document.body.appendChild(al); } al.style.display = 'block'; const A = al.getBoundingClientRect(), P = pa(), N = document.getElementById('navBox');
+      return {panel: !!P, pisa: P && A.bottom > P.top && A.top < P.bottom, nav: N.innerText.slice(0, 40), alto: N.offsetHeight}; });
+    ok(E, 'al llegar: tarjeta pequeña, panel de cómo pescarlo y ningún aviso encima', n.panel && !n.pisa && /Has llegado/.test(n.nav) && n.alto < 90, JSON.stringify(n));
+    ok(E, 'la previsión y la alarma de tormenta usan AEMET y lo dicen', r.wx && /22 km\/h/.test(r.tor), JSON.stringify(r)); ok(E, 'sin errores de JavaScript', !errs.length, errs.join(' | '));
+  } finally { await ctx.close(); }
+}
+
 (async () => {
   const srv = spawn('python3', ['-m', 'http.server', String(PORT)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch();
   try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) for (const movil of [true, false]) {
     try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } }
+    if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) try { await sinPrevision(b, emb, ruta); } catch (e) { ok(emb, 'la prueba sin Open-Meteo terminó sin romperse', false, e.message); }
     if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794]].filter(x => !process.env.EMB || x[0] === process.env.EMB)) {
       try { await sinConexion(emb, ruta, pu); } catch (e) { ok(emb + '·sin red', 'la prueba sin conexión terminó sin romperse', false, e.message); } } }
   finally { await b.close(); srv.kill(); }

@@ -34,7 +34,7 @@ css.textContent = `#btHome{position:fixed;inset:0;z-index:1200;background:var(--
 #btHome .hMapa{width:100%;padding:14px;font-size:16px;border-radius:12px;background:#0f9d58;color:#fff;border:none;font-weight:700}
 #btHome .hAlt{display:block;width:100%;background:none;border:none;color:var(--muted,#9fb2bd);font-size:13px;margin-top:10px;padding:6px;text-decoration:underline}
 #btHome .hLoad{color:var(--muted,#9fb2bd);font-size:14px;padding:10px 0}
-#btHomeBtn{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:620;
+#btHomeBtn{position:fixed;top:max(10px,env(safe-area-inset-top));right:66px;z-index:620;
   background:rgba(10,20,32,.92);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:16px;height:32px;padding:0 13px;font:600 13px system-ui;box-shadow:0 1px 6px #0007}`;
 document.head.appendChild(css);
 
@@ -74,6 +74,7 @@ function zonaCard(R,z,n){
   const por = t && t.por && t.por.length ? `<div class="hPor">Por qué: ${E(t.por.join(', '))}</div>` : '';
   const agua = `${n1(R.t+z.dT)} °C`;
   return `<div class="hZona"><div class="hZtit"><span class="hBadge">🎯${n+1}</span><span>${n1(z.d)} m · agua ${agua}</span></div>`
+    + `<div class="hPor hDonde" data-ll="${z.ll[0]},${z.ll[1]}"></div>`
     + (linea?`<div class="hTec">${linea}</div>`:'<div class="hTec">Abre 🎯 en el mapa para ver la técnica.</div>')
     + por
     + `<button class="hGo" onclick="btHome.ir(${z.ll[0].toFixed(6)},${z.ll[1].toFixed(6)},${n+1},'${(window.btTecnica?btTecnica.tipoZona(z):'otro')}')">🧭 Llévame al punto de la barca</button></div>`;
@@ -83,7 +84,7 @@ function botones(){
   const alt = OFF()
     ? `<button class="hAlt" onclick="btHome.auto(true)">Abrir esta pantalla al empezar</button>`
     : `<button class="hAlt" onclick="btHome.auto(false)">No abrir esto al empezar (ir directo al mapa, como antes)</button>`;
-  return `<div class="hBtns"><button class="hMapa" onclick="btHome.cerrar()">🗺 Ver el mapa</button>${alt}</div>`;
+  return `<div class="hBtns"><button class="hMapa" onclick="btHome.cerrar()">🗺 Ver el mapa</button></div>${alt}`;
 }
 
 function render(){
@@ -105,7 +106,7 @@ async function pintaZonas(){
     let R = T.HOY;
     if (!R || !R.zonas || !R.zonas.length){ if (T.actualiza) await Promise.resolve(T.actualiza()); R = T.HOY; }
     if (!R || !R.zonas || !R.zonas.length){ cont.innerHTML='<p class="hLoad">Aún no hay zonas (falta el nivel del embalse o el mapa del fondo). Ponlo en 💧 y vuelve a abrir.</p>'; return; }
-    cont.innerHTML = R.zonas.slice(0,3).map((z,i)=>zonaCard(R,z,i)).join('');
+    cont.innerHTML = R.zonas.slice(0,3).map((z,i)=>zonaCard(R,z,i)).join(''); donde();
   }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular las zonas ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
 }
 
@@ -113,7 +114,7 @@ function sitioCard(s,n){
   const linea = s.tec ? s.tec.linea : '';
   const why = s.why && s.why.length ? `<div class="hPor">${E(s.why.join(' · '))}</div>` : '';
   return `<div class="hZona"><div class="hZtit"><span class="hBadge" style="background:#00897b;border-color:#fff">⭐${n+1}</span><span>${E((s.ico||'')+' '+(s.nom||'Sitio'))}</span></div>`
-    + why
+    + why + `<div class="hPor hDonde" data-ll="${s.ll[0]},${s.ll[1]}"></div>`
     + (linea?`<div class="hTec">${linea}</div>`:'')
     + `<button class="hGo" onclick="btHome.ir(${s.ll[0].toFixed(6)},${s.ll[1].toFixed(6)},'${E((s.nom||'Sitio')).replace(/'/g,'')}','${s.tipo||'otro'}')">🧭 Llévame al punto de la barca</button></div>`;
 }
@@ -124,9 +125,22 @@ async function pintaSitios(){
     let S = D.SITIOS();
     if (!S || !S.length){ if (D.pintaSitios) try{ D.pintaSitios(); }catch(e){} await new Promise(r=>setTimeout(r,700)); S = D.SITIOS(); }
     if (!S || !S.length){ cont.innerHTML='<p class="hLoad">Aún no hay sitios (falta el nivel o el mapa del fondo). Ponlo en 💧 y vuelve a abrir.</p>'; return; }
-    cont.innerHTML = S.slice(0,3).map((s,i)=>sitioCard(s,i)).join('');
+    cont.innerHTML = S.slice(0,3).map((s,i)=>sitioCard(s,i)).join(''); donde();
   }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular los sitios ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
 }
+
+// dónde cae cada sitio: tramo, km desde la presa y distancia desde el barco
+const DON={};
+async function donde(){
+  for (const el of wrap.querySelectorAll('.hDonde')){ const k=el.dataset.ll, ll=k.split(',').map(Number);
+    try{ if (DON[k]==null){ const D=window.btDebug3, c=D&&D.contextoAgua ? await D.contextoAgua(ll[0],ll[1]) : null; DON[k]= c && !c.fuera ? `${c.tramo}, a ${n1(c.km)} km de la presa por el agua${c.recula?' · dentro de una recula':''}` : ''; } }catch(e){}
+    const d = (typeof lastFix!=='undefined' && lastFix) ? distM(lastFix,ll) : null;
+    el.textContent = [DON[k] ? '📍 '+DON[k] : '', d!=null ? `a ${d<1000?Math.round(d/10)*10+' m':n1(d/1000)+' km'} de ti en línea recta` : ''].filter(Boolean).join(' · '); }
+}
+// lo que se ve depende del nivel, la previsión y los sitios, que pueden llegar con la pantalla ya abierta: se repinta sin mover la vista
+const firma = ()=>{ const T=window.btTermo, D=window.btDebug2, w=store.get(STKEY+'wx2',null), S=D&&D.SITIOS?D.SITIOS():[];
+  return [typeof H!=='undefined'&&H!=null?H.toFixed(1):'-', T&&T.HOY?T.HOY.key:'-', S.slice(0,3).map(s=>s.ll.join()).join('|'), w?w._t||w._hecha:'-', typeof lastFix!=='undefined'&&lastFix?1:0].join('#'); };
+let ultima=''; setInterval(()=>{ if (!ov.classList.contains('on')) return; const f=firma(); if (f===ultima) return; ultima=f; const y=ov.scrollTop; try{ render(); }catch(e){} ov.scrollTop=y; }, 1500);
 
 window.btHome = {
   abrir, cerrar,
@@ -136,5 +150,6 @@ window.btHome = {
 };
 
 // ---------- auto-apertura ----------
-if (!OFF()){ setTimeout(()=>{ try{ abrir(); }catch(e){} }, 600); }
+// si ibas navegando y el móvil cerró la app, se vuelve directo al mapa y a la ruta
+if (!OFF() && !store.get(STKEY+'Nav',null)){ setTimeout(()=>{ try{ abrir(); }catch(e){} }, 600); }
 })();

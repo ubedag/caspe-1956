@@ -250,16 +250,19 @@ function cargaGrid(){
     return GR;
   })();
 }
-function geodesia(h){   // Dijkstra por el agua desde la presa (el punto más hondo)
+const MURO = STKEY==='jd' ? [38.2256,-3.9739] : [41.3692,0.2726];   // agua junto al muro, medido en la foto aérea del IGN
+function geodesia(h){   // Dijkstra por el agua desde la presa
   if (GR.h!==null && Math.abs(GR.h-h)<1) return GR;
   const {W,Hh,zb}=GR, N=W*Hh, dist=new Float64Array(N).fill(Infinity), par=new Int32Array(N).fill(-1);
-  // la masa de agua más grande (hay pozas sueltas) y, dentro de ella, el punto más hondo = la presa
+  // la masa de agua más grande (hay pozas sueltas) y, dentro de ella, la presa
   const comp=new Int32Array(N).fill(-1), pila=[]; let mejor=-1, mejorN=0, presa=-1;
   for (let s=0;s<N;s++){ if (!(zb[s]<h) || comp[s]>=0) continue; let n=0; comp[s]=s; pila.push(s);
     while (pila.length){ const i=pila.pop(); n++; const x=i%W, y=(i/W)|0;
       for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if (xx<0||yy<0||xx>=W||yy>=Hh) continue; const j=yy*W+xx; if (comp[j]<0 && zb[j]<h){ comp[j]=s; pila.push(j); } } }
     if (n>mejorN){ mejorN=n; mejor=s; } }
-  let zmin=Infinity; for (let i=0;i<N;i++) if (comp[i]===mejor && zb[i]<zmin){ zmin=zb[i]; presa=i; }
+  // el agua más próxima al muro (el punto más hondo no vale: está a cientos de metros de la presa)
+  const [mx,my]=ll2t(MURO[0],MURO[1],12), px=(mx-GR.x0)*256, py=(my-GR.y0)*256; let dmin=Infinity;
+  for (let i=0;i<N;i++) if (comp[i]===mejor){ const d=(i%W-px)**2+(((i/W)|0)-py)**2; if (d<dmin){ dmin=d; presa=i; } }
   if (presa<0) return null;
   // montículo binario
   const hp=[], push=(d,i)=>{ hp.push([d,i]); let k=hp.length-1; while(k){ const p=(k-1)>>1; if(hp[p][0]<=hp[k][0]) break; [hp[p],hp[k]]=[hp[k],hp[p]]; k=p; } };

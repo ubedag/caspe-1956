@@ -1,10 +1,11 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='jandula-tiles';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='jandula-core-v43';
+const CORE='jandula-core-v44';
 const EXTRA='jandula-extra';           // mapas antiguos, fotos de otros años y satélite guardados: tampoco se borra al actualizar
 const FONDO_REV='2026-12-12';         // cambia cuando se rehacen teselas (fondo, foto antigua): las renueva aunque estén guardadas
 const FILES=['./','index.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','clima.js','extras.js','extras2.js','extras3.js','extras4.js','leyenda.js','tecnica.js','copia.js','home.js','mapas.js','tiempo.js','offline.js','vista3d.html','vista3d.js','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','../inicio.html','../niveles.json','icon-maskable-512.png'];
+let lenta=0;   // última vez que la red no contestó a tiempo (mala cobertura)
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CORE).then(c=>c.addAll(FILES))); self.skipWaiting();});
 self.addEventListener('activate',e=>e.waitUntil(
   caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('jandula-')&&k!==TILES&&k!==CORE&&k!==EXTRA).map(k=>caches.delete(k))))
@@ -42,7 +43,9 @@ self.addEventListener('fetch',e=>{
   const cache=()=>caches.open(CORE).then(c=>c.match(req,{ignoreSearch:true}).then(r=>r||(req.mode==='navigate'?c.match('index.html'):null))).then(r=>r||caches.match(req));
   red.catch(()=>{});
   e.respondWith((async()=>{
-    try{ const r=await Promise.race([red, new Promise(ok=>setTimeout(()=>ok(null),3000))]); if(r) return r; }catch(err){}
+    // si la red acaba de fallar por lenta, no se vuelve a esperar 3 s con cada archivo
+    const esp=Date.now()-lenta<60000?250:3000;
+    try{ const r=await Promise.race([red, new Promise(ok=>setTimeout(()=>ok(null),esp))]); if(r){ if(esp===3000) lenta=0; return r; } lenta=Date.now(); }catch(err){}
     const c=await cache(); if(c) return c;            // sin red o red lenta: lo guardado
     try{ return await red; }catch(err){ return Response.error(); }
   })());
