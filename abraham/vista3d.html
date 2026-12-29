@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
 const Q = new URLSearchParams(location.search);
 const lat0 = +Q.get('lat'), lon0 = +Q.get('lon'), H = Q.get('h')!==null && Q.get('h')!=='' ? +Q.get('h') : null;
-const OLD = Q.get('capa') || 'antigua', NAME = Q.get('n') || 'Embalse', W = +Q.get('w') || null;
+const OLD = Q.get('capa') || 'hist56', NAME = Q.get('n') || 'Embalse', W = +Q.get('w') || null;
 let zt = +Q.get('z') >= 15 ? 15 : 13;
 document.getElementById('area').value = String(zt);
 document.getElementById('back').onclick = ()=>history.length>1 ? history.back() : location.href='index.html';
