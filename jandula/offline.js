@@ -3,8 +3,8 @@
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
-const S = (k,d)=>store.get(STKEY+k,d), SS = (k,v)=>store.set(STKEY+k,v), JD = STKEY==='jd';
-const EXTRA = JD ? 'jandula-extra' : 'caspe-extra', TILES = JD ? 'jandula-tiles' : 'caspe-v3';
+const S = (k,d)=>store.get(STKEY+k,d), SS = (k,v)=>store.set(STKEY+k,v);
+const EXTRA = porEmb('caspe-extra','jandula-extra','abraham-extra'), TILES = porEmb('caspe-v3','jandula-tiles','abraham-tiles');
 const WEB = location.protocol.startsWith('http') && 'caches' in window;
 const D2 = ()=>window.btDebug2||{}, D3 = ()=>window.btDebug3||{};
 const dia = (f,o)=>new Date(f+'T12:00').toLocaleDateString('es-ES', o||{weekday:'short', day:'numeric'});
@@ -23,7 +23,7 @@ sec.innerHTML = `<h2>🟠 AEMET: avisos y 7 días</h2><div id="ofAemet" class="h
 { const f=[...side.querySelectorAll('.sec')].find(e=>e.dataset.g==='tiempo'); f ? side.insertBefore(sec,f) : side.appendChild(sec); }
 
 async function aemet(){
-  try{ const r=await fetch((JD?'../':'')+'niveles.json',{cache:'no-cache'}); if (r.ok){ const a=((await r.json()).aemet||{})[JD?'jandula':'caspe']; if (a && a.dias) SS('Aemet',a); } }catch(e){}
+  try{ const r=await fetch(porEmb('','../','../')+'niveles.json',{cache:'no-cache'}); if (r.ok){ const a=((await r.json()).aemet||{})[porEmb('caspe','jandula','abraham')]; if (a && a.dias) SS('Aemet',a); } }catch(e){}
   return S('Aemet',null);
 }
 // Reserva: si no hay previsión de Open-Meteo que cubra esta hora (su servidor corta por exceso de uso), se usa la de AEMET hora a hora
@@ -95,10 +95,10 @@ async function guardaIgn(tipo, capa, prog){
 // ================= 3. FOTOS DE OTROS AÑOS =================
 const ys=$('yearSel');
 if (ys && WEB){
-  const d=document.createElement('div'); d.innerHTML=`<div class="row soloRed"><button id="ofFoto">💾 Guardar esta foto</button><button id="ofFotos">💾 Guardar todas (≈${JD?'40':'400'} MB)</button></div><div class="hint" id="ofFotoI"></div>`;
+  const d=document.createElement('div'); d.innerHTML=`<div class="row soloRed"><button id="ofFoto">💾 Guardar esta foto</button><button id="ofFotos">💾 Guardar todas (≈${porEmb(400,40,25)} MB)</button></div><div class="hint" id="ofFotoI"></div>`;
   ys.closest('.row').after(d);
   $('ofFoto').onclick=async()=>{ if (!ys.value) return toast('La foto antigua de siempre ya está incluida en «Descargar todo». Elige otro año para guardarlo.'); await fotos([ys.value]); };
-  $('ofFotos').onclick=async()=>{ if (confirm(`Se guardarán las ${YEARS.length} fotos de otros años (≈${JD?'40':'400'} MB). Hazlo con wifi y el móvil enchufado, sin cerrar la app. ¿Seguir?`)) await fotos(YEARS); };
+  $('ofFotos').onclick=async()=>{ if (confirm(`Se guardarán las ${YEARS.length} fotos de otros años (≈${porEmb(400,40,25)} MB). Hazlo con wifi y el móvil enchufado, sin cerrar la app. ¿Seguir?`)) await fotos(YEARS); };
 }
 async function fotos(L_){
   const b=[$('ofFoto'),$('ofFotos')], I=$('ofFotoI'); b.forEach(x=>x.disabled=true); const mal=[]; let n=0;

@@ -1,9 +1,10 @@
-"""Lee el % de llenado de Mequinenza (Caspe) y del Jándula en embalses.net y escribe niveles.json.
+"""Lee el % de llenado de Mequinenza (Caspe), del Jándula y de Torre de Abraham en embalses.net y escribe niveles.json.
 Lo ejecuta cada día .github/workflows/niveles.yml; la app lo usa para poner el nivel automáticamente."""
 import io, json, re, html, sys, tarfile, urllib.request, datetime
 import xml.etree.ElementTree as ET
 EMB = {'caspe': 'https://www.embalses.net/pantano-298-mequinenza.html',
-       'jandula': 'https://www.embalses.net/pantano-362-jandula.html'}
+       'jandula': 'https://www.embalses.net/pantano-362-jandula.html',
+       'abraham': 'https://www.embalses.net/pantano-592-torre-de-abraham.html'}
 def num(x): return float(x.replace('.', '').replace(',', '.'))
 def lee(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Bass Tracking; nivel diario)'})
@@ -49,7 +50,8 @@ for k, u in EMB.items():
 # ---- AEMET: predicción del municipio (7 días) y avisos oficiales, para verlos en la app sin conexión ----
 # puntos: por cada embalse, los que se comparan con el polígono de cada aviso
 AEMET = {'caspe': {'id': '50074', 'area': 'AFAC62', 'puntos': [(41.302, -0.044), (41.234, -0.039), (41.37, 0.27)]},
-         'jandula': {'id': '23005', 'area': 'AFAC61', 'puntos': [(38.29, -3.945), (38.23, -3.97)]}}
+         'jandula': {'id': '23005', 'area': 'AFAC61', 'puntos': [(38.29, -3.945), (38.23, -3.97)]},
+         'abraham': {'id': '13072', 'area': 'AFAC68', 'puntos': [(39.39, -4.25), (39.37, -4.255)]}}
 def baja(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Bass Tracking; prevision diaria)'}), timeout=60).read()
 def ent(x):

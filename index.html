@@ -383,7 +383,8 @@ const LocalTiles = L.GridLayer.extend({
 });
 
 const STKEY='cx';
-try{ localStorage.setItem('btLast', JSON.stringify(STKEY==='jd'?'jandula/index.html':'index.html')); }catch(e){}
+const porEmb = (cx,jd,ta)=> STKEY==='jd' ? jd : STKEY==='ta' ? ta : cx;   // lo que cambia de un embalse a otro: Caspe, Jándula, Torre de Abraham
+try{ localStorage.setItem('btLast', JSON.stringify(porEmb('index.html','jandula/index.html','abraham/index.html'))); }catch(e){}
 const saved = store.get('cxView', null);
 const map = L.map('map', {maxZoom:19, minZoom:11, maxBounds:BOUNDS.pad(0.05)});
 if (saved && BOUNDS.contains([saved[0],saved[1]])) map.setView([saved[0],saved[1]], saved[2]); else map.setView([41.275,-0.03], 13);
@@ -438,7 +439,7 @@ map.on('move zoom resize', applyMode); applyMode();
 const TIPOS = {CASA:['🏠','Casa / masía'],NAVE:['🏚','Nave'],CORRAL:['🐑','Corral / paridera'],IGL:['⛪','Iglesia / ermita'],PTE:['🌉','Puente'],
   PRESA:['🚧','Presa / azud'],MURO:['🧱','Muro / bancal'],POZO:['💧','Pozo / noria'],ERA:['⭕','Era'],MOLINO:['⚙️','Molino'],RUINA:['🏛','Ruina'],
   ESTACION:['🚉','Estación'],ARB:['🌳','Arboleda'],ROCA:['🪨','Piedra / roca'],AFLORAMIENTO:['⛰️','Afloramiento rocoso'],MAJANO:['🪨','Montón de piedras'],OTRO:['❗','Otro']};
-const LINEAS = {CAMINO:['#ffcc00','Camino'],CARRETERA:['#ff7a00','Carretera'],TREN:['#ff3b3b','Vía de tren'],ACEQUIA:['#36c5ff','Acequia']};
+const LINEAS = {CAMINO:['#ffcc00','Camino'],CARRETERA:['#ff7a00','Carretera'],TREN:['#ff3b3b','Vía de tren'],ACEQUIA:['#36c5ff','Acequia'],RIO:['#3d8bff','Cauce viejo del río']};
 const ico = t => (TIPOS[t]||TIPOS.OTRO)[0], nom = t => (TIPOS[t]||TIPOS.OTRO)[1];
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function dms(v, pos, neg){ const a=Math.abs(v), d=Math.floor(a), m=(a-d)*60; return `${d}°${m.toFixed(3)}'${v>=0?pos:neg}`; }
@@ -459,7 +460,7 @@ const showRocks = document.getElementById('showRocks'); showRocks.checked = stor
 showRocks.onchange = ()=>{ store.set('cxRocks', showRocks.checked); renderDet(); };
 // cortados (pendiente ≥45° junto a la orilla, calculado con el MDT05 del IGN)
 const cliffs = L.layerGroup();
-(META.cortados||[]).forEach(l=>L.polyline(l,{color:'#ff5a1f',weight:4,opacity:.9,lineCap:'round'}).bindTooltip('Cortado / pared de roca en la orilla (pendiente ≥45°)').addTo(cliffs));
+(META.cortados||[]).forEach(l=>L.polyline(l,{color:'#ff5a1f',weight:4,opacity:.9,lineCap:'round'}).bindTooltip(`Cortado / pared en la orilla (pendiente ≥${porEmb(45,45,40)}°)`).addTo(cliffs));
 const showCliffs = document.getElementById('showCliffs'); showCliffs.checked = store.get('cxCliffs', true);
 const updCliffs = ()=>{ store.set('cxCliffs', showCliffs.checked); showCliffs.checked ? cliffs.addTo(map) : map.removeLayer(cliffs); };
 showCliffs.onchange = updCliffs; updCliffs();
@@ -667,7 +668,9 @@ showIso.checked = store.get(STKEY+'Iso', true); showIso.onchange = ()=>{ store.s
 const cotaIn = document.getElementById('cotaIn');
 const pctFromCota = h => 100*Math.pow(Math.max(0,Math.min(1,(h-CV.H0)/(CV.L-CV.H0))), CV.k);
 cotaIn.oninput = ()=>{ const h = parseFloat(String(cotaIn.value).replace(',','.')); if (isNaN(h)) return; pctIn.value = +pctFromCota(h).toFixed(2); drawLevel(); };
-document.getElementById('lvlSrc').innerHTML = STKEY==='jd'
+document.getElementById('lvlSrc').innerHTML = STKEY==='ta'
+  ? '<span class="soloRed">Volumen de hoy: <a href="https://www.embalses.net/pantano-592-torre-de-abraham.html" target="_blank" rel="noopener">embalses.net</a> (datos del SAIH Guadiana). La cota oficial de lleno es 673,5 m; aquí se usa la del mapa del IGN, unos 3 m menor.</span>'
+  : STKEY==='jd'
   ? '<span class="soloRed">Cota de hoy: <a href="https://www.chguadalquivir.es/saih/Informes/Situacion_Historica_Embalses.pdf" target="_blank" rel="noopener">SAIH Guadalquivir</a> (fila Jándula)</span>'
   : '<span class="soloRed">Cota de hoy: <a href="https://www.saihebro.com" target="_blank" rel="noopener">SAIH Ebro</a> (Mequinenza)</span>';
 pctIn.value = store.get(STKEY+'Pct', ''); pctIn.oninput = ()=>{ cotaIn.value=''; drawLevel(); }; showWater.onchange = drawWater; showLevel.onchange = drawLevel; onlySub.onchange = ()=>renderDet();
@@ -685,7 +688,7 @@ Object.keys(PZI).forEach(k=>{
 pzLayers.vegetacion = L.layerGroup();
 (PZ.vegetacion||[]).forEach(v=>L.polygon(v.p,{color:'#2ecc40',weight:1,fillOpacity:.35}).bindPopup(()=>`<b>🌿 Vegetación inundable</b><br>Matorral o árboles que quedan bajo el agua con el embalse lleno<br>≈ ${v.area} m²`).addTo(pzLayers.vegetacion));
 pzLayers.taludes = L.layerGroup();
-(PZ.taludes||[]).forEach(l=>L.polyline(l,{color:'#ffb300',weight:3,opacity:.85,dashArray:'4 4'}).bindTooltip('Talud empinado (35-45°) en la orilla').addTo(pzLayers.taludes));
+(PZ.taludes||[]).forEach(l=>L.polyline(l,{color:'#ffb300',weight:3,opacity:.85,dashArray:'4 4'}).bindTooltip(porEmb('Talud empinado (35-45°) en la orilla','Talud empinado (35-45°) en la orilla','Talud: la caída más fuerte de la orilla (18-40°)')).addTo(pzLayers.taludes));
 document.querySelectorAll('.pz').forEach(cb=>{
   const k = cb.dataset.k; cb.checked = store.get(STKEY+'pz_'+k, cb.checked);
   const upd = ()=>{ store.set(STKEY+'pz_'+k, cb.checked); const vis = cb.checked && (['vegetacion','taludes'].includes(k) || map.getZoom()>=14); vis ? pzLayers[k].addTo(map) : map.removeLayer(pzLayers[k]); };
@@ -1117,7 +1120,7 @@ updTrkInfo();
 document.getElementById('bkSave').onclick = ()=>{
   const o={app:STKEY, fecha:new Date().toISOString(), datos:{}};
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k.startsWith(STKEY) && !k.startsWith(STKEY+'wx_')) o.datos[k]=localStorage.getItem(k); } }catch(e){}
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})); a.download=`copia_${STKEY==='jd'?'jandula':'caspe'}_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})); a.download=`copia_${porEmb('caspe','jandula','abraham')}_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
 };
 document.getElementById('bkLoad').onchange = e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -1280,7 +1283,7 @@ updNav(); updMtn();
 // ---------- Cabecera tipo carta náutica ----------
 document.getElementById('hud').appendChild(document.getElementById('navBox'));
 ['hud','cartaBtn','cartaMenu','fab'].forEach(id=>{ const el=document.getElementById(id); L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
-document.getElementById('chipN').textContent = STKEY==='jd' ? 'Jándula' : 'Caspe';
+document.getElementById('chipN').textContent = porEmb('Caspe','Jándula','T. Abraham');
 document.getElementById('mnuBtn').onclick = ()=> grpOpen==='menu' ? closeSheet() : openSheet('menu');
 document.getElementById('chip').onclick = ()=>document.getElementById('gps').click();
 if (map.zoomControl) map.zoomControl.setPosition('bottomleft');
@@ -1311,7 +1314,7 @@ document.getElementById('veril').onclick = ()=>{ if (verilP) goTo(verilP[0], ver
 // ---------- Selector de mapa (cartas) ----------
 const CARTAS = [
   ['iso','🌈','Isobatas','Profundidad en colores y cifras'],
-  ['hist','🕰', STKEY==='jd'?'2005 seco':'1956', STKEY==='jd'?'Foto con el embalse en sequía':'Río, caminos y bancales de antes'],
+  ['hist','🕰', porEmb('1956','2007 seco','1956'), porEmb('Río, caminos y bancales de antes','Foto con el embalse en sequía','El valle antes de la presa: ríos, caserío y carretera')],
   ['hoy','🌊','Agua de hoy','Foto actual y orilla al nivel puesto'],
   ['foto','🛰','Foto actual','Ortofoto PNOA sin capas'],
   ['3d','🗻','Vista 3D','El fondo y las orillas en relieve']];

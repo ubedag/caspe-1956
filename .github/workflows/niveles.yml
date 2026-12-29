@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Leer el % de Mequinenza y del Jándula
+      - name: Leer el % de Mequinenza, del Jándula y de Torre de Abraham
         run: python3 .github/scripts/niveles.py
       - name: Publicar niveles.json si ha cambiado
         run: |

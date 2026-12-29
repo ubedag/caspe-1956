@@ -6,14 +6,14 @@
    · el tiempo: viento y rachas, nubes, hora y altura del sol, niebla, lluvia ahora y de los últimos días,
      presión (frente que llega o que acaba de pasar), bajón de temperatura del aire, luna;
    · el embalse: nivel subiendo o bajando, turbidez (satélite) y el PEZ PASTO de cada embalse
-     (Caspe/Mequinenza = alburno pelágico; Jándula = cangrejo rojo y pez sol, agua clara);
+     (Caspe/Mequinenza = alburno pelágico; Jándula y Torre de Abraham = cangrejo rojo y pez sol);
    · lo que te ha funcionado a ti (tus capturas).
    Parte del criterio de un panel de expertos (tabla época × sitio, afinada por escuela japonesa de finesse,
    pro de torneo americano, especialista ibérico de embalse y limnología/meteorología) y las condiciones lo ajustan.
    Lo usan «Dónde pescar hoy» (extras2) y las zonas por temperatura (extras4): window.btTecnica.para(sitio, opciones). */
 (function(){
 'use strict';
-const JD = STKEY==='jd';
+const JD = STKEY!=='cx';   // Jándula y Torre de Abraham: cangrejo rojo y pez sol; Caspe: alburno
 const D2 = () => window.btDebug2 || {}, D3 = () => window.btDebug3 || {};
 const S = (k,d) => store.get(STKEY+k, d);
 const E = s => esc(String(s));
@@ -125,7 +125,7 @@ function ahora(){
   try{ const r=D3().ritmo && D3().ritmo(), v=r&&(r.d1||r.d7); if (v) c.cmd=v.cmd; }catch(e){}
   // turbidez: satélite si se ha mirado; si no, la lluvia de estos días y lo típico del embalse
   const tz=S('Turbidez',null);
-  c.tur = tz==='turbia' ? 1 : tz==='algo' ? 0.4 : tz==='clara' ? -0.8 : (JD ? -0.5 : 0.3);
+  c.tur = tz==='turbia' ? 1 : tz==='algo' ? 0.4 : tz==='clara' ? -0.8 : porEmb(0.3,-0.5,0.1);
   const vista = window.btAgua ? btAgua.claridad() : null;   // lo que ha visto el pescador manda sobre el satélite y lo típico
   if (vista){ c.tur = vista.peso*vista.v + (1-vista.peso)*c.tur; c.muy = vista.c==='muy' && vista.peso>0.5; }
   c.turCola = (c.lluvia3!=null && c.lluvia3>=10) ? 0.6 : 0;   // la lluvia enturbia solo las colas/desembocaduras, no todo el vaso (el cuerpo sigue claro)
@@ -190,7 +190,7 @@ function puntua(tc, x){
   // lluvia ahora: superficie y reacción
   if ((c.lluviaAhora||0)>0.3) add('lluvia', tc.capa==='sup' ? 0.35 : tc.vel>=2 ? 0.25 : 0);
   // termoclina de verano: no mandar al pez bajo el oxígeno (el epilimnion ronda 8 m en Caspe, algo más en Jándula claro)
-  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = (JD?10:7) + clamp(x.tS-24,0,4); if (x.d!=null && x.d>zT && tc.capa==='fondo') add('termo', -0.6); }   // la termoclina se ahonda con el calor del verano
+  if (!FRIA.has(x.fase) && x.tS!=null && x.tS>=24){ const zT = porEmb(7,10,7) + clamp(x.tS-24,0,4); if (x.d!=null && x.d>zT && tc.capa==='fondo') add('termo', -0.6); }   // la termoclina se ahonda con el calor del verano
   // nivel: subiendo → lo recién mojado (cobertura somera); bajando → afuera, a la primera caída; vaciado fuerte → al cauce
   if (c.cmd!=null){ if (c.cmd>5 && tc.p[0]<=1 && (tc.sit.vegetacion||tc.sit.cola)) add('nivel', 0.35);
     if (c.cmd<-15){ add('nivel', tc.p[1]>=8 ? 0.6 : -0.8); }
@@ -265,7 +265,7 @@ function peso(tc, d, v){
   return '';
 }
 function color(tc, x){
-  const c=x.c||{}, tur=x.turEf!=null?x.turEf:(c.tur!=null?c.tur:(JD?-0.5:0.3)), L=c.L!=null?c.L:0, frio=FRIA.has(x.fase);
+  const c=x.c||{}, tur=x.turEf!=null?x.turEf:(c.tur!=null?c.tur:porEmb(0.3,-0.5,0.1)), L=c.L!=null?c.L:0, frio=FRIA.has(x.fase);
   const pasto = JD ? 'cangrejo o pez sol (verde y naranja)' : 'alburno (plata y blanco)';
   const rojoFrio = frio ? (JD ? '; con el agua fría, rojo cangrejo' : '; o espalda azul si el agua está clara') : '';
   if (c.noche) return tc.capa==='sup' ? 'negro (silueta)' : 'negro o negro-azul';

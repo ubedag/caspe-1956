@@ -90,11 +90,15 @@ function botones(){
   return `<div class="hBtns"><button class="hMapa" onclick="btHome.cerrar()">🗺 Ver el mapa</button></div>${alt}`;
 }
 
+// Torre de Abraham: normas de navegación de la CH Guadiana (BOE-A-2020-9897)
+function avisoMotor(){ if (STKEY!=='ta') return ''; const m=new Date().getMonth(), veda=m>=1&&m<=6;
+  return `<div class="hPor" style="border-left:5px solid #c62828;border-radius:6px;padding:8px 10px;margin:8px 0"><b>🚫 ${veda?'Hoy no se puede navegar a motor, tampoco eléctrico (del 1 de febrero al 31 de julio). Solo remo o vela.':'Aquí está prohibido el motor de gasolina o diésel. Solo eléctrico, remo o vela.'}</b> A más de 200 m de la presa y 50 m de las islas.</div>`; }
+
 function render(){
-  const emb = STKEY==='jd' ? 'Jándula' : 'Caspe · Mequinenza';
+  const emb = porEmb('Caspe · Mequinenza','Jándula','Torre de Abraham');
   const hoy = new Date().toLocaleDateString('es-ES',{weekday:'long', day:'numeric', month:'long'});
   const c = condiciones();
-  wrap.innerHTML = `<h1>🎣 ¿Dónde pescar hoy?</h1><div class="hSub">${E(emb)} · ${E(hoy)}</div>${c.html}`
+  wrap.innerHTML = `<h1>🎣 ¿Dónde pescar hoy?</h1><div class="hSub">${E(emb)} · ${E(hoy)}</div>${avisoMotor()}${c.html}`
     + `<div class="hH2">🎯 Mejores zonas por el agua y la época</div><div id="hZonas"><p class="hLoad">Calculando las zonas de hoy…</p></div>`
     + `<div class="hH2">⭐ Mejores sitios del experto</div><div id="hSitios"><p class="hLoad">Buscando sitios…</p></div>`
     + botones();

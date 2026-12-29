@@ -70,7 +70,7 @@ function construye(){
     fila(curva('hsl(28,100%,58%)',2.5), 'Línea naranja', JD?'Curva del fondo dibujada por ti':'Curva del mapa antiguo (o dibujada por ti)'),
     fila(linea('#ff2d55',3,'4 4'), 'Línea rosa a trazos', 'Curva que estás dibujando'),
     fila(curva('#1e90ff',2.5), 'Línea azul', 'Orilla con el nivel de hoy (a trazos si el fondo es estimado)'),
-    fila(curva('#00e5ff',1.5), 'Línea celeste', `Contorno del embalse lleno (${JD?'357':'121'} m)`),
+    fila(curva('#00e5ff',1.5), 'Línea celeste', `Contorno del embalse lleno (${porEmb('121','357','670')} m)`),
     fila(zona('#00e676','#00e676',.6), 'Verde intenso', 'Recién inundado: lo que se ha mojado en los últimos días (el pez entra a comer)'),
     fila(zona('#ff9100','#ff9100',.6), 'Naranja', 'Recién en seco'),
   ];

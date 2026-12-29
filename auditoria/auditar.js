@@ -1,8 +1,8 @@
-/* Auditoría automática de Bass Tracking (Caspe y Jándula).
+/* Auditoría automática de Bass Tracking (Caspe, Jándula y Torre de Abraham).
    Uso:  python3 auditoria/simulado.py   (una vez)   y luego   node auditoria/auditar.js
    Arranca un servidor local, abre las dos apps en tamaño móvil y de ordenador con datos simulados
    (tiempo, clima, satélite, sonda) y comprueba cada función. Al final, «Descargar todo» y la app SIN CONEXIÓN
-   (servidor apagado): mapas, zonas, 3D, navegación, capturas… (SIN_OFFLINE=1 la salta; SOLO_OFFLINE=1 hace solo esa; EMB=caspe|jandula hace solo ese embalse; REAL=1 usa los servidores de verdad del IGN y del satélite en la prueba sin conexión). Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
+   (servidor apagado): mapas, zonas, 3D, navegación, capturas… (SIN_OFFLINE=1 la salta; SOLO_OFFLINE=1 hace solo esa; EMB=caspe|jandula|abraham hace solo ese embalse; REAL=1 usa los servidores de verdad del IGN y del satélite en la prueba sin conexión). Escribe auditoria/informe.txt y capturas en auditoria/capturas/. */
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path'), {spawn} = require('child_process');
 const RAIZ = path.resolve(__dirname, '..'), SIM = path.join(__dirname, '.simulado'), CAP = path.join(__dirname, 'capturas'), PORT = +(process.env.PUERTO || 8790);
 if (!fs.existsSync(SIM + '/datos.json')) { console.error('Primero: python3 auditoria/simulado.py'); process.exit(2); }
@@ -73,7 +73,7 @@ async function app(browser, emb, ruta, movil) {
   // enlaces a las fuentes de meteo del usuario (AEMET/Windy/Meteoblue/Weather.com), centrados en el embalse
   const met = await p.evaluate(() => { const hrefs = [...document.querySelectorAll('.sec[data-g="tiempo"] a[href^="http"]')].map(a => a.href);
     const has = s => hrefs.some(h => h.includes(s));
-    return { aemet: has('aemet.es/es/eltiempo/prediccion/municipios/' + (STKEY === 'jd' ? 'andujar-id23005' : 'caspe-id50074')), windy: has('windy.com'), meteoblue: has('meteoblue.com'), weather: has('weather.com'), n: hrefs.length }; });
+    return { aemet: has('aemet.es/es/eltiempo/prediccion/municipios/' + porEmb('caspe-id50074', 'andujar-id23005', 'retuerta-del-bullaque-id13072')), windy: has('windy.com'), meteoblue: has('meteoblue.com'), weather: has('weather.com'), n: hrefs.length }; });
   ok(E, 'enlaces de meteo (AEMET municipio, Windy, Meteoblue, Weather.com)', met.aemet && met.windy && met.meteoblue && met.weather, JSON.stringify(met));
   await p.evaluate(() => { const e = document.getElementById('riOn'); e.checked = true; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1000);
   ok(E, 'recién inundadas', (await T('#riInfo')).length > 10, await T('#riInfo'));
@@ -114,7 +114,7 @@ async function app(browser, emb, ruta, movil) {
   ok(E, 'cada zona 🎯 dice cómo pescarla', tec.zon > 0 && tec.listaZ === tec.zon && /Cómo pescarlo/.test(tec.pop) && /Si no pica/.test(tec.pop), tec.pop.replace(/<[^>]+>/g, ''));
   ok(E, 'técnica para todas las épocas y sitios', !tec.mal.length, tec.mal.slice(0, 5).join(', ') || '9 épocas × 7 sitios × 3 profundidades');
   // en freza, finesse lento en lo somero (ambos embalses). En invierno a 10 m: Jándula al fondo (jig de fútbol/drop); Caspe al alburno suspendido (vertical/jerk/A-rig)
-  const invOk = emb === 'jandula' ? /Jig de fútbol|Drop shot/.test(tec.inv) : /Vertical al banco|Jerkbait|A-rig/.test(tec.inv);
+  const invOk = emb !== 'caspe' ? /Jig de fútbol|Drop shot/.test(tec.inv) : /Vertical al banco|Jerkbait|A-rig/.test(tec.inv);
   ok(E, 'criterio por embalse: freza finesse somero; invierno 10 m según el pasto (Caspe alburno / Jándula cangrejo)', /Texas sin plomo|Wacky|Chatterbait/.test(tec.fr) && invOk, `freza: ${tec.fr} · invierno 10 m: ${tec.inv}`);
   // la recomendación cambia con el tiempo, la época y el sitio (no es la misma para todos)
   const var_ = await p.evaluate(() => {
@@ -153,7 +153,7 @@ async function app(browser, emb, ruta, movil) {
   await esp(() => { const e = document.getElementById('ctx3'); return e && !/Calculando/.test(e.innerText); });
   const ctx3 = await T('#ctx3');
   ok(E, 'contexto del punto (profundidad, orilla, tramo, sol)', /Profundidad/.test(ctx3) && /orilla/.test(ctx3) && /desde la presa/.test(ctx3) && /Sol directo|sol directo/.test(ctx3), ctx3);
-  const largo = await p.evaluate(() => btDebug3.GR.largo / 1000); ok(E, 'longitud del embalse por el agua razonable', largo > (emb === 'caspe' ? 40 : 8), `${largo.toFixed(1)} km`);
+  const largo = await p.evaluate(() => btDebug3.GR.largo / 1000); ok(E, 'longitud del embalse por el agua razonable', largo > (emb === 'caspe' ? 40 : emb === 'jandula' ? 8 : 4), `${largo.toFixed(1)} km`);
   if (movil) await p.screenshot({path: `${CAP}/${emb}_movil_punto.png`});
   // «cómo atacarla»: punto de la barca + técnica al llegar, y que NUNCA se solapen el popup y el panel
   const atq = await p.evaluate(async ll => {
@@ -233,7 +233,7 @@ async function app(browser, emb, ruta, movil) {
   // gestor de mapas offline: cuenta lo guardado y lo borra para liberar espacio
   const mm = await p.evaluate(async () => {
     if (!document.getElementById('mmBox')) return { err: 'no mmBox' };
-    const C = STKEY === 'jd' ? 'jandula-tiles' : 'caspe-v3', base = location.href.replace(/[^/]*$/, '');
+    const C = porEmb('caspe-v3', 'jandula-tiles', 'abraham-tiles'), base = location.href.replace(/[^/]*$/, '');
     let c = await caches.open(C); for (let i = 0; i < 3; i++) await c.put(new Request(base + 'tiles/_t' + i + '.png'), new Response(new Blob([new Uint8Array(1500)])));
     openSheet('mas'); document.getElementById('mmChk').click(); await new Promise(r => setTimeout(r, 500));
     const conMapa = /im[áa]genes/.test(document.getElementById('mmInfo').innerText);
@@ -437,7 +437,12 @@ async function sinPrevision(browser, emb, ruta) {
     const lista = await p.waitForFunction(() => { const h = document.getElementById('btHome'); return h && h.classList.contains('on') && /cota/.test(h.innerText) && /14 km\/h/.test(h.innerText) && [...h.querySelectorAll('.hDonde')].length && [...h.querySelectorAll('.hDonde')].every(e => /presa/.test(e.innerText)) && h.querySelector('#hZonas .hGo') && !window._mal && (window._mal = btTermo.HOY.sinNivel || Math.abs(btTermo.HOY.h - H) > 0.3 ? 'zonas de otro nivel' : '', !window._mal); }, null, {timeout: 40000}).then(() => true).catch(() => false);
     ok(E, 'la Home se completa sola: nivel, viento de AEMET y dónde está cada sitio', lista, (await p.$eval('#btHome', e => e.innerText)).replace(/\n+/g, ' / ').slice(0, 200));
     ok(E, 'la Home nunca enseña zonas calculadas con otro nivel', !(await p.evaluate(() => window._mal)), await p.evaluate(() => `${btTermo.HOY.h} / ${H}`));
-    const r = await p.evaluate(async () => { btHome.cerrar(); await new Promise(x => setTimeout(x, 400)); const a = document.getElementById('btHomeBtn').getBoundingClientRect(), b = document.getElementById('chip').getBoundingClientRect(), m = STKEY === 'jd' ? [38.2256, -3.9739] : [41.3692, 0.2726], c = await btDebug3.contextoAgua(m[0], m[1]);
+    if (emb === 'abraham') {   // normas de la CH Guadiana: aviso en portada y normativa, y ningún sitio ni zona en la franja prohibida
+      const n = await p.evaluate(async () => { btHome.abrir && btHome.abrir(); await new Promise(x => setTimeout(x, 1500)); const h = document.getElementById('btHome'); const t = h ? h.innerText : document.body.innerText;
+        const zs = [...((btTermo.HOY || {}).zonas || []).map(z => z.ll), ...(btDebug2.SITIOS().map(s => s.ll))]; const isla = META.pesca.islas[0].p;
+        return { motor: /motor/i.test(t) && /prohibid|no se puede/i.test(t), norma: /motor de gasolina ni di/i.test(document.body.textContent) && /metales pesados/i.test(document.body.textContent), n: zs.length, mal: zs.filter(btProhibida).length, presa: btProhibida([39.3697, -4.2530]), isla: btProhibida(isla), libre: btProhibida([39.385, -4.250]) }; });
+      ok(E, 'Torre de Abraham: aviso de motor prohibido y ningún sitio a menos de 200 m de la presa ni 50 m de islas', n.motor && n.norma && n.n > 3 && !n.mal && n.presa && n.isla && !n.libre, JSON.stringify(n)); }
+    const r = await p.evaluate(async () => { btHome.cerrar(); await new Promise(x => setTimeout(x, 400)); const a = document.getElementById('btHomeBtn').getBoundingClientRect(), b = document.getElementById('chip').getBoundingClientRect(), m = porEmb([41.3692, 0.2726], [38.2256, -3.9739], [39.3690, -4.2530]), c = await btDebug3.contextoAgua(m[0], m[1]);
       return {pisa: !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), km: c && c.km, tor: document.getElementById('torInfo').innerText, wx: document.getElementById('wx').innerText.includes('AEMET')}; });
     ok(E, 'el botón «Hoy» no queda tapado', !r.pisa); ok(E, 'los kilómetros se cuentan desde el muro de la presa', r.km != null && r.km < 0.15, r.km + ' km');
     const n = await p.evaluate(async () => { const pa = () => { const e = document.getElementById('atqPanel'); return e && e.style.display === 'block' ? e.getBoundingClientRect() : null; }, w = ms => new Promise(x => setTimeout(x, ms));
@@ -467,10 +472,10 @@ async function sinPrevision(browser, emb, ruta) {
 (async () => {
   const srv = spawn('python3', ['-m', 'http.server', String(PORT)], {cwd: RAIZ, stdio: 'ignore'}); await new Promise(r => setTimeout(r, 1200));
   const b = await chromium.launch();
-  try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) for (const movil of [true, false]) {
+  try { if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html'], ['abraham', 'abraham/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) for (const movil of [true, false]) {
     try { await app(b, emb, ruta, movil); } catch (e) { ok(emb, 'la prueba terminó sin romperse', false, e.message); } }
-    if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) try { await sinPrevision(b, emb, ruta); } catch (e) { ok(emb, 'la prueba sin Open-Meteo terminó sin romperse', false, e.message); }
-    if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794]].filter(x => !process.env.EMB || x[0] === process.env.EMB)) {
+    if (!process.env.SOLO_OFFLINE) for (const [emb, ruta] of [['caspe', 'index.html'], ['jandula', 'jandula/index.html'], ['abraham', 'abraham/index.html']].filter(x => !process.env.EMB || x[0] === process.env.EMB)) try { await sinPrevision(b, emb, ruta); } catch (e) { ok(emb, 'la prueba sin Open-Meteo terminó sin romperse', false, e.message); }
+    if (!process.env.SIN_OFFLINE) for (const [emb, ruta, pu] of [['caspe', 'index.html', 8793], ['jandula', 'jandula/index.html', 8794], ['abraham', 'abraham/index.html', 8795]].filter(x => !process.env.EMB || x[0] === process.env.EMB)) {
       try { await sinConexion(emb, ruta, pu); } catch (e) { ok(emb + '·sin red', 'la prueba sin conexión terminó sin romperse', false, e.message); } } }
   finally { await b.close(); srv.kill(); }
   informe.push(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`); console.log(`\nRESUMEN: ${oks} OK · ${fallos} FALLOS`);

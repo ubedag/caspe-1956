@@ -24,7 +24,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 //  +1 busca el agua más caliente · −1 busca la más fresca · 0 indiferente.
 //  extra: qué más pesa en esa fase (abrigo, orilla batida, sombra, cercanía a la orilla).
 // ---------------------------------------------------------------------------------------------------
-const JD = STKEY==='jd';
+const JD = STKEY!=='cx';   // Jándula y Torre de Abraham: agua más cálida en verano
 const FASES = {   // pref · orilla · abrigo · batida (orilla que recibe el viento) · afl (afloramiento) · sombra · pend (caídas)
   'Invierno':                        {pref: 1.0, orilla:0.2, abrigo:0.2, batida:0,    afl:0,    sombra:0,   pend:0.8,  txt:'el pez está parado en caídas hondas: lo poco que se mueve, lo hace junto al agua que más calienta el sol a mediodía.'},
   'Final del invierno':              {pref: 1.0, orilla:0.4, abrigo:0.5, batida:-0.2, afl:0,    sombra:0,   pend:0.6,  txt:'en los días de sol el pez sube a las primeras caídas junto al agua más caliente: orillas que miran al sur, al abrigo del viento y con el sol de la tarde.'},
@@ -189,12 +189,12 @@ async function calcula(sel){
   const umbral = vals.length ? vals[Math.floor(vals.length*0.12)] : Infinity, top = vals.length ? vals[0] : 0;
   const orden=idx.filter(i=>sc[i]>=umbral).sort((a,b)=>sc[b]-sc[a]), zonas=[];
   let intentos=0; for (const i of orden){ if (zonas.length>=6) break; const x=i%W, y=(i/W)|0, ll=t2ll(DEM.x0+(x+0.5)/DEM.T, DEM.y0+(y+0.5)/DEM.T, 13);
-    if (dep[i]<1 || x<1 || y<1 || x>=W-1 || y>=Hh-1) continue;   // nunca en la orilla ni fuera: al menos 1 m y agua alrededor
+    if (dep[i]<1 || (window.btProhibida && btProhibida(ll)) || x<1 || y<1 || x>=W-1 || y>=Hh-1) continue;   // nunca en la orilla ni fuera: al menos 1 m y agua alrededor
     let rodeada=true; for (let a=-1;a<=1&&rodeada;a++) for (let b=-1;b<=1;b++) if (!agua((y+a)*W+x+b)){ rodeada=false; break; }
     if (!rodeada) continue;
     if (zonas.some(z=>distM(z.ll,ll)<800)) continue;
     if (++intentos>80) break;
-    const q=await fino(ll, h, EST.d); if (!q) continue;   // el mapa grueso se equivoca junto a los cortados: se confirma con el fino
+    const q=await fino(ll, h, EST.d); if (!q || (window.btProhibida && btProhibida(q.ll))) continue;   // el mapa grueso se equivoca junto a los cortados: se confirma con el fino
     zonas.push({i, ll:q.ll, d:q.d!=null?q.d:dep[i], dT:dT[i], dTn:dTn[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], pend:pend[i], ds:DS[i]/3*pm, s:sc[i]}); }
   let mn=0, mx=0; for (const i of idx){ if (dT[i]<mn) mn=dT[i]; if (dT[i]>mx) mx=dT[i]; }
   const R_ = {key, hoy, m, dia, h, t, tend, EST, F, pref, vt, estrat, idx, dep, dT, dTb, dTn, sc, sol, abrigo, bat, afl, pend, umbral, top, zonas, mn, mx, tur:turbio, sinNivel:H===null, ts:Date.now()};

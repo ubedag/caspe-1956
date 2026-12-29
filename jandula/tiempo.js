@@ -7,7 +7,7 @@ const side = document.getElementById('side'); if (!side) return;
 const JD = STKEY === 'jd';
 const c = (typeof CEN !== 'undefined' && CEN) ? CEN : (typeof map !== 'undefined' ? map.getCenter() : {lat:41.26, lng:0.04});
 const lat = c.lat, lon = c.lng, f3 = n => n.toFixed(3);
-const aemet = JD ? 'andujar-id23005' : 'caspe-id50074';   // AEMET: municipio (avisos + predicción) · verificado
+const aemet = porEmb('caspe-id50074','andujar-id23005','retuerta-del-bullaque-id13072');   // AEMET: municipio (avisos + predicción) · verificado
 const mb = `${Math.abs(lat).toFixed(2)}${lat>=0?'N':'S'}${Math.abs(lon).toFixed(2)}${lon>=0?'E':'W'}`;
 const enlaces = [
   ['🟠 AEMET — avisos y predicción del municipio', `https://www.aemet.es/es/eltiempo/prediccion/municipios/${aemet}`, 'oficial; tu primera opción del día a día'],

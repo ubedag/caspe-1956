@@ -11,7 +11,7 @@ const n0 = v => String(Math.round(v));
 const fmtD = d => d<1000 ? Math.round(d)+' m' : (d/1000).toFixed(1).replace('.',',')+' km';
 const dir8 = b => ['N','NE','E','SE','S','SO','O','NO'][Math.round(((b%360)+360)%360/45)%8];
 const D1 = () => window.btDebug || {}, D2 = () => window.btDebug2 || {};
-const EMB = STKEY==='jd' ? 'jandula' : 'caspe';
+const EMB = porEmb('caspe','jandula','abraham');
 const hhmm = d => d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
 const fecha = d => d.toLocaleDateString('es-ES',{day:'numeric',month:'short'});
 const nivelAhora = () => H!==null ? H : null;
@@ -49,7 +49,7 @@ const lista = () => LISTA || (LISTA = fetch('tiles.json').then(r=>r.json()).catc
 seccion('nivel', `<h2>📈 Ritmo del nivel</h2><div id="rit3" class="c3">Cargando…</div>`, true);
 let NIV = null, WX3 = null;
 async function cargaNiveles(){
-  try{ const r=await fetch((STKEY==='jd'?'../':'')+'niveles.json',{cache:'no-cache'}); if(r.ok){ const j=await r.json(); NIV=j[EMB]||null; } }catch(e){}
+  try{ const r=await fetch(porEmb('','../','../')+'niveles.json',{cache:'no-cache'}); if(r.ok){ const j=await r.json(); NIV=j[EMB]||null; } }catch(e){}
   return NIV;
 }
 function serie(){
@@ -250,7 +250,7 @@ function cargaGrid(){
     return GR;
   })();
 }
-const MURO = STKEY==='jd' ? [38.2256,-3.9739] : [41.3692,0.2726];   // agua junto al muro, medido en la foto aérea del IGN
+const MURO = porEmb([41.3692,0.2726], [38.2256,-3.9739], [39.3690,-4.2530]);   // agua junto al muro, medido en la foto aérea del IGN
 function geodesia(h){   // Dijkstra por el agua desde la presa
   if (GR.h!==null && Math.abs(GR.h-h)<1) return GR;
   const {W,Hh,zb}=GR, N=W*Hh, dist=new Float64Array(N).fill(Infinity), par=new Int32Array(N).fill(-1);
@@ -656,13 +656,13 @@ async function pintaClima(){
   const c=await clima(), el=$('vt3'); if (!c){ el.textContent='Sin datos (abre la app con conexión una vez).'; return; }
   const m=+vtMes.value, o=c.M[m]; if (!o.n){ el.textContent='Sin datos de ese mes.'; return; }
   const ord=o.sect.map((n,i)=>[n,i]).sort((a,b)=>b[0]-a[0]), fu=o.fuerte.map((n,i)=>[n,i]).sort((a,b)=>b[0]-a[0]);
-  const nombre = s => ({NO: STKEY==='jd'?'':' (cierzo)', SE: STKEY==='jd'?'':' (bochorno)'})[s]||'';
+  const nombre = s => ({NO: porEmb(' (cierzo)','',''), SE: porEmb(' (bochorno)','','')})[s]||'';
   const d1=['N','NE','E','SE','S','SO','O','NO'][ord[0][1]], d2=['N','NE','E','SE','S','SO','O','NO'][ord[1][1]], df=o.vent?['N','NE','E','SE','S','SO','O','NO'][fu[0][1]]:null;
   const dias=Math.round(o.vent/o.n*30);
   el.innerHTML = rosa(o.sect) + `Lo normal: viento del <b>${d1}${nombre(d1)}</b> (${n0(ord[0][0]/o.n*100)} % de los días) y del ${d2}${nombre(d2)} (${n0(ord[1][0]/o.n*100)} %).`
     + `<br>Máximas medias de <b>${n0(o.v/o.n)} km/h</b>${o.g!=null?', ':'. '}${o.g!=null?`rachas de ${n0(o.g/o.n)} km/h. `:''}Unos <b>${dias} días al mes</b> pasan de 20 km/h${df?`, casi siempre del <b>${df}</b>`:''}.`
     + (df ? `<br>💡 Las orillas que miran al ${df} son las que más se baten este mes: allí se acumula el pez pasto (y la ola). Para refugiarte, las que miran al ${dir8(['N','NE','E','SE','S','SO','O','NO'].indexOf(df)*45+180)}.` : '')
-    + `<br>⚠️ Son medias de una malla de unos 30 km: ${STKEY==='jd'?'en el cañón el viento se encauza y las rachas son mayores':'en el valle el cierzo da rachas de 60-80 km/h y en los tramos largos y abiertos la ola se levanta en minutos'}. Mira siempre la previsión del día y el aviso de tormenta.`
+    + `<br>⚠️ Son medias de una malla de unos 30 km: ${STKEY==='ta'?'el vaso es una llanura abierta de 5 km: con viento la ola se levanta en minutos y no hay donde resguardarse, salvo en la orilla sur, junto al monte':STKEY==='jd'?'en el cañón el viento se encauza y las rachas son mayores':'en el valle el cierzo da rachas de 60-80 km/h y en los tramos largos y abiertos la ola se levanta en minutos'}. Mira siempre la previsión del día y el aviso de tormenta.`
     + `<br><span class="hint">Datos de ${c.años} (${c.fuente||'Open-Meteo, reanálisis ERA5'}).</span>`;
 }
 vtMes.onchange=pintaClima;
@@ -701,11 +701,16 @@ setTimeout(()=>limpiaAlmacen(false), 8000);
 // ===================================================================================================
 // 12. NORMATIVA Y BIOSEGURIDAD (recordatorio)
 // ===================================================================================================
+const AVISO_TA = `<div class="ofAv" style="border-color:#c62828"><b>🚫 En Torre de Abraham no se puede usar motor de gasolina ni diésel.</b> Solo remo, vela o <b>motor eléctrico</b>, y del <b>1 de febrero al 31 de julio</b> tampoco eléctrico (solo remo y vela).<br>
+  Además: a más de <b>200 m de la presa</b> y de <b>50 m de las islas</b> (ni desembarcar), máximo 30 km/h, seguro si llevas motor de 5 CV o más, o motor o vela en barco de más de 4 m, y limpieza de la barca si vienes de otra cuenca.<br><span class="hint">Resolución de la CH Guadiana de 10-8-2020 (BOE-A-2020-9897), con sus cambios hasta septiembre de 2026. Confírmalo antes de ir en la web de la Confederación (chguadiana.es).</span></div>`;
 seccion('mas', `<h2>📜 Antes de salir: normativa y bioseguridad</h2><div class="c3">
-  🎫 <b>Licencia de pesca</b> de la comunidad autónoma (${STKEY==='jd'?'Andalucía':'Aragón; en la parte baja de Mequinenza, comprueba el límite con Cataluña'}).<br>
+  🎫 <b>Licencia de pesca</b> de la comunidad autónoma (${porEmb('Aragón; en la parte baja de Mequinenza, comprueba el límite con Cataluña','Andalucía','Castilla-La Mancha')}).<br>${STKEY==='ta'?`
+  ☣️ <b>No se recomienda comer</b> peces ni cangrejos de este embalse: el proyecto de orden de vedas de 2026 de la Junta avisa de su alto contenido en metales pesados.<br>
+  🚫 El río Bullaque figura <b>vedado 3,1 km aguas abajo de la presa</b> en ese mismo documento.<br>`:''}
   🐟 El black bass está catalogado como <b>especie exótica invasora</b>: consulta la normativa vigente del tramo sobre si se puede devolver al agua.<br>
-  🚤 <b>Navegación</b>: declaración responsable ante la ${STKEY==='jd'?'Confederación del Guadalquivir':'Confederación del Ebro'} y matrícula visible.${STKEY==='jd'?' El Jándula está en el Parque Natural Sierra de Andújar: comprueba las limitaciones de motor y de zonas.':''}<br>
-  🦪 <b>Mejillón cebra</b>: ${STKEY==='jd'?'si vienes de un embalse afectado (por ejemplo, Mequinenza)':'Mequinenza está afectado'}. Antes de llevar la barca a otro embalse, <b>limpia, desinfecta y seca</b> casco, motor, vivero, achique y transductor: es obligatorio y evita extender la plaga.<br>
+${STKEY==='ta'?AVISO_TA:''}
+  🚤 <b>Navegación</b>: declaración responsable ante la ${porEmb('Confederación del Ebro','Confederación del Guadalquivir','Confederación del Guadiana')} y matrícula visible.${STKEY==='jd'?' El Jándula está en el Parque Natural Sierra de Andújar: comprueba las limitaciones de motor y de zonas.':''}<br>
+  🦪 <b>Mejillón cebra</b>: ${STKEY!=='cx'?'si vienes de un embalse afectado (por ejemplo, Mequinenza)':'Mequinenza está afectado'}. Antes de llevar la barca a otro embalse, <b>limpia, desinfecta y seca</b> casco, motor, vivero, achique y transductor: es obligatorio y evita extender la plaga.<br>
   <span class="hint">Es un recordatorio: las normas cambian, consulta siempre la versión vigente.</span></div>`);
 
 // ===================================================================================================

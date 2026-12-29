@@ -10,7 +10,16 @@ const fmtD = d => d<1000 ? Math.round(d)+' m' : (d/1000).toFixed(1).replace('.',
 const dir8 = b => ['N','NE','E','SE','S','SO','O','NO'][Math.round(((b%360)+360)%360/45)%8];
 const dest = (ll,brg,d) => { const r=brg*Math.PI/180; return [ll[0]+d*Math.cos(r)/111320, ll[1]+d*Math.sin(r)/(111320*Math.cos(ll[0]*Math.PI/180))]; };
 const DBG = () => window.btDebug || {};
-const EMB = STKEY==='jd' ? 'Jándula' : 'Caspe', EMBF = STKEY==='jd' ? 'jandula' : 'caspe';
+const EMB = porEmb('Caspe','Jándula','Torre de Abraham'), EMBF = porEmb('caspe','jandula','abraham');
+// Zonas donde no se puede navegar en Torre de Abraham (CH Guadiana, BOE-A-2020-9897): a menos de 200 m de la presa y de 50 m de las islas.
+const PRESA_TA = [[39.3682,-4.2558],[39.3690,-4.2490]];
+function dSegm(p,a,b){ const k=111320, c=Math.cos(p[0]*Math.PI/180)*k, ax=(a[1]-p[1])*c, ay=(a[0]-p[0])*k, bx=(b[1]-p[1])*c, by=(b[0]-p[0])*k, dx=bx-ax, dy=by-ay, t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy))); return Math.hypot(ax+t*dx, ay+t*dy); }
+function prohibida(ll){ if (STKEY!=='ta') return false; if (dSegm(ll,PRESA_TA[0],PRESA_TA[1])<235) return true;   // con margen: la barca se pone a unos metros del sitio
+  const h = H!==null ? H : CV.L; return ((META.pesca||{}).islas||[]).some(i=>i.cota>h && distM(ll,i.p) < 80+Math.sqrt(i.area/Math.PI)); }
+window.btProhibida = prohibida;
+if (STKEY==='ta'){ const [a,b]=PRESA_TA, ky=111320, kx=ky*Math.cos(a[0]*Math.PI/180), g=Math.atan2((b[0]-a[0])*ky,(b[1]-a[1])*kx), z=[];   // contorno a 200 m del muro
+  [[b,-90],[a,90]].forEach(([p,g0])=>{ for (let k=0;k<=180;k+=15){ const r=g+(g0+k)*Math.PI/180; z.push([p[0]+200*Math.sin(r)/ky, p[1]+200*Math.cos(r)/kx]); } });
+  L.polygon(z,{color:'#ff3b30',weight:1.5,dashArray:'6 5',fillOpacity:.12}).bindTooltip('🚫 Prohibido navegar a menos de 200 m de la presa').addTo(map); }
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .card2{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin:6px 0;font-size:13px}
@@ -49,9 +58,9 @@ function vientoAhora(j){
 
 // ================= 2. TEMPERATURA DEL AGUA Y ESTACIÓN DEL BLACK BASS =================
 // Agua superficial ≈ media del aire de los últimos días con inercia (constante ~10 días); sin datos, la normal del mes.
-const NORMAL = STKEY==='jd' ? [9,10,13,16,20,25,28,28,24,19,13,10] : [9,9,11,14,18,22,25,26,24,20,16,12];
+const NORMAL = porEmb([9,9,11,14,18,22,25,26,24,20,16,12], [9,10,13,16,20,25,28,28,24,19,13,10], [7.5,8.5,12,16.5,21,25,27.5,27,24.5,19.5,13.5,9.5]);   // Torre de Abraham: mediana de 140 pasadas del satélite Landsat (2018-2026), suavizada
 // Medida real de referencia (sonda): corrige la estimación, con un peso que se va perdiendo en unas semanas.
-const AGUA_REF = STKEY==='jd' ? {t:12.5, fecha:'2026-12-28', clar:'turbia'} : {t:16, fecha:'2026-12-10'};   // medidos en el agua con la sonda
+const AGUA_REF = porEmb({t:16, fecha:'2026-12-10'}, {t:12.5, fecha:'2026-12-28', clar:'turbia'}, null);   // medidos en el agua con la sonda
 // ---- claridad del agua: lo que ve el pescador manda; se va olvidando a partir del tercer día ----
 const CLARIDAD = {clara:{v:-0.8, n:'Clara', d:'el señuelo se ve a más de 2 m'}, algo:{v:0.4, n:'Algo tomada', d:'se ve entre 1 y 2 m'}, turbia:{v:1, n:'Turbia', d:'se pierde entre 30 cm y 1 m'}, muy:{v:1, n:'Muy turbia', d:'se pierde antes de 30 cm'}};
 function claridad(){
@@ -62,16 +71,16 @@ function claridad(){
 }
 // franja de profundidad de la época, corregida por la claridad y, en verano, por la termoclina: la usan Home, sitios y zonas
 function franja(est, t){
-  let r=est.d.slice(); const cc = window.btTecnica && btTecnica.ahora ? btTecnica.ahora() : null, tur = cc && cc.tur!=null ? cc.tur : (STKEY==='jd'?-0.5:0.3);
+  let r=est.d.slice(); const cc = window.btTecnica && btTecnica.ahora ? btTecnica.ahora() : null, tur = cc && cc.tur!=null ? cc.tur : porEmb(0.3,-0.5,0.1);
   if (tur < -0.3) r=[r[0]+1, r[1]+1.5];                                             // agua clara: el pez aguanta más hondo
   else if (tur > 0.4){ const k=Math.min(1,(tur-0.4)/0.6); r=[r[0]*(1-0.4*k), r[1]*(1-0.25*k)]; }   // agua turbia: llega menos luz y el pez se pone más arriba y pegado a la estructura
-  if (!['Invierno','Final del invierno','Pre-freza','Otoño tardío'].includes(est.f) && t>=24){ const zT=(STKEY==='jd'?10:7)+Math.max(0,Math.min(4,t-24)); r=[Math.max(r[0],zT-4), Math.min(Math.max(r[1],zT-1), zT)]; }   // verano: pegado a la termoclina, nunca por debajo
+  if (!['Invierno','Final del invierno','Pre-freza','Otoño tardío'].includes(est.f) && t>=24){ const zT=porEmb(7,10,7)+Math.max(0,Math.min(4,t-24)); r=[Math.max(r[0],zT-4), Math.min(Math.max(r[1],zT-1), zT)]; }   // verano: pegado a la termoclina, nunca por debajo
   return [Math.max(0.5,Math.round(r[0]*2)/2), Math.round(r[1]*2)/2];
 }
 const fr = r => r.map(v=>String(v).replace('.',',')).join('-');
 // inercia térmica ESTACIONAL (días): capa de mezcla fina en verano (responde rápido) vs columna isoterma en invierno (lentísima).
 // Así la primavera se detecta antes y la freza cae en fecha, sin perder la inercia larga real del invierno.
-const TAUf = STKEY==='jd' ? (w => w<12?30 : w<20?15 : 9) : (w => w<12?45 : w<20?22 : 12);
+const TAUf = porEmb(w => w<12?45 : w<20?22 : 12, w => w<12?30 : w<20?15 : 9, w => w<12?25 : w<20?13 : 9);
 function tempAgua(j){
   const doy = d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
   const hoy=new Date();
@@ -108,12 +117,12 @@ function tempAgua(j){
   return {t:est, tend, fuente, modelo, medida, postFreza};
 }
 function estacion(t, tend, mesQ){
-  const mes=mesQ!=null ? mesQ : new Date().getMonth(), jd=STKEY==='jd';
+  const mes=mesQ!=null ? mesQ : new Date().getMonth(), jd=STKEY==='jd', cx=STKEY==='cx';
   const otono = mes>=7 && mes<=11, invierno = mes<=1;          // de agosto a diciembre el agua va de bajada
   if (otono || mes===0) tend=Math.min(tend,-0.5);
-  const sur = jd ? 'las orillas y reculas que miran al sur, al abrigo del viento' : 'las orillas y reculas que miran al sur (la orilla norte de cada recula), al abrigo del cierzo';
+  const sur = !cx ? 'las orillas y reculas que miran al sur, al abrigo del viento' : 'las orillas y reculas que miran al sur (la orilla norte de cada recula), al abrigo del cierzo';
   const termo = jd ? '6-10 m' : '6-9 m (cambia con los desembalses)';
-  const frezaVentana = jd ? 'En el Jándula suele ser de marzo a abril.' : 'En Caspe suele ser de abril a mayo.';
+  const frezaVentana = porEmb('En Caspe suele ser de abril a mayo.','En el Jándula suele ser de marzo a abril.','En Torre de Abraham suele ser de abril a mayo (y del 1 de febrero al 31 de julio no se puede navegar a motor, tampoco eléctrico).');
   if (t<10)  return {f:'Invierno', d:jd?[8,15]:[7,14], tipos:['veril','loma','casa','punta'], txt:'Pez parado y profundo: busca veriles y lomas hondas, cerca del cauce viejo. Pesca muy lento (jig de fútbol, drop shot, blade bait, jerkbait suspending con paradas largas) en las horas centrales, cuando más calienta el sol, y en el agua al sol.'};
   if (t<15 && otono) return {f:'Otoño tardío', d:[4,9], tipos:['veril','punta','casa','cola'], txt:'El agua se enfría: el pez baja a 4-9 m en veriles y puntas, siguiendo al pasto. Jerkbait suspending, lipless, cuchara de jigging o blade bait, jig de fútbol y drop shot.'};
   if (t<15 && (invierno || tend<0)) return {f:'Final del invierno', d:[5,10], tipos:['veril','punta','casa','loma'], txt:`Pez todavía hondo, pero en los días de sol empieza a moverse hacia las primeras caídas junto a las zonas de freza, sobre todo en ${sur}. Jerkbait suspending muy lento, jig y drop shot.`};
@@ -177,7 +186,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 async function pintaAgua(abrir, guardado){
   const j=guardado||await wxData(); TA=tempAgua(j); EST=estacion(TA.t, TA.tend);
-  const termo = TA.t>=21 ? (STKEY==='jd' ? ' · termoclina hacia 6-10 m' : ' · termoclina hacia 6-9 m') : '';
+  const termo = TA.t>=21 ? porEmb(' · termoclina hacia 6-9 m',' · termoclina hacia 6-10 m',' · termoclina hacia 5-8 m') : '';
   const esMedida = TA.medida && TA.medida.dias<1;
   $('agua2').innerHTML = `<b>💧 Agua ${esMedida?'':'≈ '}${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${fr(franja(EST,TA.t))} m.${claridad()?` Agua <b>${claridad().n.toLowerCase()}</b>, apuntada ${cuandoAgua(claridad().ts)}.`:''} ${TA.medida ? 'Según la '+TA.fuente+'.' : 'Estimación a partir de la '+TA.fuente+'; no es una medida. Apunta la de la sonda para afinarla.'}</span>`;
   const k='agua-'+new Date().toDateString();
@@ -256,6 +265,7 @@ function pintaSitios(){
       else if (s.tipo==='veril'){ const q=aguaCerca(s.pts||[s.ll], hh, 120, 1.5); if (!q) return null; s={...s, ll:q}; }   // el pie del cortado, ya en el agua
       else { const q=aguaCerca([s.ll],hh,80,0.8); if (!q) return null; s={...s, ll:q}; }   // colas y vegetación: el agua de verdad más cercana, con agua alrededor
     }
+    if (prohibida(s.ll)) return null;
     if (H!==null && s.z!=null){ prof=H-s.z; if (prof<=0.3) return null;
       if (prof>=rango[0] && prof<=rango[1]){ p+=4; why.push(`${n1(prof)} m`);} else { const dd=prof<rango[0]?rango[0]-prof:prof-rango[1]; p+=Math.max(0,3-dd); if(dd<3) why.push(`${n1(prof)} m`); } }
     else if (s.tipo==='cola' || s.tipo==='vegetacion') { if (Math.min(EST.d[0],rango[0])<=3) { p+=2; why.push(turbio?'somero, con el agua turbia':'somero'); } }
@@ -506,7 +516,7 @@ seccion('nivel', `<h2>🤖 Nivel automático</h2>
 const nvAuto=$('nvAuto'); nvAuto.checked=S('NvAuto',true); nvAuto.onchange=()=>{ SS('NvAuto',nvAuto.checked); if(nvAuto.checked) nivelAuto(true); };
 async function nivelAuto(forzar){
   try{
-    const r=await fetch((STKEY==='jd'?'../':'')+'niveles.json',{cache:'no-cache'}); if(!r.ok) throw 0; const j=await r.json(); const e0=j[STKEY==='jd'?'jandula':'caspe']; if(!e0||e0.pct==null) throw 0;
+    const r=await fetch(porEmb('','../','../')+'niveles.json',{cache:'no-cache'}); if(!r.ok) throw 0; const j=await r.json(); const e0=j[EMBF]; if(!e0||e0.pct==null) throw 0;
     const u=(e0.hist||[]).slice(-1)[0], e = u && u[2]!=null && u[0].slice(0,10)>e0.fecha ? {...e0, fecha:u[0].slice(0,10), pct:+u[2].toFixed(2), hm3:+u[1].toFixed(1)} : e0;   // la lectura más reciente
     $('nvInfo').innerHTML=`Dato del ${new Date(e.fecha).toLocaleDateString('es-ES')}: <b>${e.pct}%</b>${e.hm3?` (${e.hm3} hm³)`:''} · fuente ${esc(e.fuente||'')}.`;
     const dias=(Date.now()-new Date(e.fecha+'T12:00').getTime())/864e5;

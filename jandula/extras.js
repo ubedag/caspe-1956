@@ -351,7 +351,7 @@ function renderDiario(){
     const v=e.target.closest('[data-ver]'), s=e.target.closest('[data-sh]');
     if (v){ const d=v.dataset.ver, o=dias[d], pts=(o.trk||[]).concat((o.peces||[]).map(c=>[c.lat,c.lon])); if(pts.length){ closeSheet(); map.fitBounds(pts,{padding:[60,60],maxZoom:16}); if(o.trk){ const l=L.polyline(o.trk,{color:'#ffea00',weight:4}).addTo(map); setTimeout(()=>map.removeLayer(l),60000); } } }
     if (s){ const d=s.dataset.sh, o=dias[d], P=o.peces||[]; let km=0; const t=o.trk||[]; for(let i=1;i<t.length;i++) km+=distM(t[i-1],t[i]);
-      const txt = `🎣 Salida de pesca · ${STKEY==='jd'?'Jándula':'Caspe-Mequinenza'} · ${new Date(d+'T12:00').toLocaleDateString('es-ES')}\n🐟 ${P.reduce((a,c)=>a+(c.n||1),0)} peces${P.length?': '+P.map(c=>cTxt(c)+(c.lure?' ('+c.lure+')':'')).join(', '):''}\n🚤 ${n1(km/1000)} km navegados${H!==null?`\n💧 Agua a ${n1(H)} m`:''}\nBass Tracking`;
+      const txt = `🎣 Salida de pesca · ${porEmb('Caspe-Mequinenza','Jándula','Torre de Abraham')} · ${new Date(d+'T12:00').toLocaleDateString('es-ES')}\n🐟 ${P.reduce((a,c)=>a+(c.n||1),0)} peces${P.length?': '+P.map(c=>cTxt(c)+(c.lure?' ('+c.lure+')':'')).join(', '):''}\n🚤 ${n1(km/1000)} km navegados${H!==null?`\n💧 Agua a ${n1(H)} m`:''}\nBass Tracking`;
       try{ if (navigator.share) await navigator.share({title:'Mi salida de pesca', text:txt}); else { await navigator.clipboard.writeText(txt); toast('Copiado: pégalo en WhatsApp'); } }catch(err){} }
   };
 }

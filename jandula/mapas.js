@@ -4,7 +4,7 @@
 (function(){
 'use strict';
 const $ = id => document.getElementById(id);
-const CACHE = STKEY==='jd' ? 'jandula-tiles' : 'caspe-v3';
+const CACHE = porEmb('caspe-v3','jandula-tiles','abraham-tiles');
 const MB = b => b==null ? '?' : b>=1073741824 ? (b/1073741824).toFixed(2)+' GB' : Math.round(b/1048576)+' MB';
 const box = $('dlBox');
 if (!box || !('caches' in window) || !location.protocol.startsWith('http')) return;
@@ -36,7 +36,7 @@ $('mmDel').onclick = async ()=>{
   const guard = await nGuardadas();
   if (!guard){ toast && toast('No hay mapas guardados que borrar'); return; }
   if (!confirm(`Vas a borrar los mapas descargados de este embalse (${guard} imágenes) para liberar espacio.\n\nLa app seguirá funcionando, pero los fondos del mapa no se verán sin conexión hasta que vuelvas a pulsar «Descargar todo» con wifi.\n\n¿Borrar?`)) return;
-  try{ await caches.delete(CACHE); if (window.btOffline) await btOffline.borra(); try{ localStorage.removeItem('cxDl2'); localStorage.removeItem(STKEY+'Dl2'); }catch(e){}
+  try{ await caches.delete(CACHE); if (window.btOffline) await btOffline.borra(); try{ localStorage.removeItem(STKEY+'Dl2'); }catch(e){}
     const di = $('dlInfo'); if (di) di.textContent = 'Mapas borrados. Pulsa «Descargar todo» con wifi para volver a guardarlos.';
     toast && toast('Mapas borrados: espacio liberado');
   }catch(e){ toast && toast('No se pudieron borrar'); }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Embalses" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><name>Cortados de la orilla</name></metadata>
+<trk><name>CORTADO 1</name><trkseg>
+<trkpt lat="39.3941770" lon="-4.2171080"></trkpt>
+<trkpt lat="39.3940860" lon="-4.2172090"></trkpt>
+<trkpt lat="39.3939950" lon="-4.2173230"></trkpt>
+<trkpt lat="39.3939120" lon="-4.2174300"></trkpt>
+<trkpt lat="39.3938290" lon="-4.2175380"></trkpt>
+<trkpt lat="39.3937300" lon="-4.2176110"></trkpt>
+</trkseg></trk>
+<trk><name>CORTADO 2</name><trkseg>
+<trkpt lat="39.3852350" lon="-4.2319890"></trkpt>
+<trkpt lat="39.3851750" lon="-4.2321400"></trkpt>
+</trkseg></trk>
+</gpx>

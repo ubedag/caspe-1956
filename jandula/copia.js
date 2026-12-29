@@ -131,7 +131,7 @@ document.head.appendChild(css);
 
 const sec = document.createElement('div'); sec.className='sec'; sec.dataset.g='copia'; sec.id='copia';
 sec.innerHTML = `<h2>💾 Copia de seguridad</h2>
-  <p class="hint">Guarda en un archivo todos tus datos (peces, marcas, puntos, recorridos, diario, ajustes, <b>fotos</b> de las capturas y registros de <b>sonda</b>), de Caspe y Jándula. Así, si cambias de móvil o el iPhone borra los datos de la app para liberar espacio, no pierdes nada. Guárdalo en Archivos, Fotos o iCloud/Drive.</p>
+  <p class="hint">Guarda en un archivo todos tus datos (peces, marcas, puntos, recorridos, diario, ajustes, <b>fotos</b> de las capturas y registros de <b>sonda</b>), de todos los embalses. Así, si cambias de móvil o el iPhone borra los datos de la app para liberar espacio, no pierdes nada. Guárdalo en Archivos, Fotos o iCloud/Drive.</p>
   <p class="hint" id="cpStats"></p>
   <button id="cpExp" class="primary cpBtn">⬇ Descargar / compartir copia</button>
   <label class="cpBtn" style="text-align:center;border:1px solid var(--border);border-radius:8px;box-sizing:border-box;cursor:pointer">↪ Restaurar una copia<input type="file" id="cpImp" accept="application/json,.json" style="display:none"></label>
