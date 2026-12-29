@@ -126,6 +126,8 @@ function ahora(){
   // turbidez: satélite si se ha mirado; si no, la lluvia de estos días y lo típico del embalse
   const tz=S('Turbidez',null);
   c.tur = tz==='turbia' ? 1 : tz==='algo' ? 0.4 : tz==='clara' ? -0.8 : (JD ? -0.5 : 0.3);
+  const vista = window.btAgua ? btAgua.claridad() : null;   // lo que ha visto el pescador manda sobre el satélite y lo típico
+  if (vista){ c.tur = vista.peso*vista.v + (1-vista.peso)*c.tur; c.muy = vista.c==='muy' && vista.peso>0.5; }
   c.turCola = (c.lluvia3!=null && c.lluvia3>=10) ? 0.6 : 0;   // la lluvia enturbia solo las colas/desembocaduras, no todo el vaso (el cuerpo sigue claro)
   // índice de luz: +1 poca luz (alba, ocaso, muy nublado, niebla, lluvia), −1 sol alto y cielo limpio
   let L = c.solAlt<-6 ? 1 : c.solAlt<12 ? 0.9 : c.solAlt<25 ? 0.3 : -0.6;
@@ -171,7 +173,8 @@ function puntua(tc, x){
   add('luz', 0.6*tc.luz*c.L);
   // turbidez (la del sitio: en colas puede estar tomada por la lluvia aunque el resto del vaso siga claro)
   const turEf = x.turEf!=null ? x.turEf : c.tur;
-  add('turbidez', 0.6*tc.tur*turEf);
+  add('turbidez', (turEf>0.6 ? 1.1 : 0.6)*tc.tur*turEf);   // con agua turbia de verdad pesa más: el pez caza por vibración y silueta
+  if (c.muy) add('turbidez', tc.fin ? -0.5 : tc.tur>=0.6 ? 0.3 : 0);
   // agua MUY clara (deshielos de Caspe, Jándula): manda el finesse; lo ruidoso/rápido espanta
   if (turEf<=-0.4) add('clara', (tc.fin?0.5:0) + (tc.vel>=3?-0.5 : tc.vel>=2&&!tc.fin?-0.2 : 0));
   // presión: frente que llega (baja) → activo; tras el frente (sube fuerte, anticiclón) → apático
@@ -217,7 +220,9 @@ function razones(sc, x){
     clara:'agua muy clara, pez fino', termo:'',
     frente:'tras el frente (presión subiendo)', presion:'presión bajando', frio:'bajón de temperatura del aire',
     lluvia:'lloviendo', nivel: c.cmd>5 ? 'nivel subiendo' : c.cmd<-15 ? 'desembalse fuerte' : 'nivel bajando', noche:'de noche', luna:'freza con luna', bache:'recién pasada la freza', tuyo:'te ha dado peces'};
-  return Object.entries(sc).filter(([k,v])=>v>0.15 && R[k]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>R[k]);
+  const o=Object.entries(sc).filter(([k,v])=>v>0.15 && R[k]).sort((a,b)=>b[1]-a[1]).map(([k])=>k), l=o.slice(0,3);
+  if ((x.turEf||0)>0.6 && o.includes('turbidez') && !l.includes('turbidez')) l.push('turbidez');   // el agua turbia siempre se explica
+  return l.map(k=>R[k]);
 }
 
 // ritmo, tamaño, peso y color
@@ -237,7 +242,7 @@ function ritmo(tc, x){
 }
 function tamano(tc, x){
   const c=x.c||{}, tras=(c.dp24!=null&&c.dp24>=4)||(c.dp6!=null&&c.dp6>=2.5);
-  if (tras || (c.tur!=null && c.tur<(JD?-0.3:-0.5) && !GRANDE.has(x.fase)) || (x.tS!=null && x.tS<9)) return 'pequeño';
+  if (tras || (c.tur!=null && c.tur<(JD?-0.3:-0.5) && !GRANDE.has(x.fase)) || (x.tS!=null && x.tS<9)) return c.tur>0.6 ? '' : 'pequeño';   // en agua turbia lo pequeño no se encuentra
   if (GRANDE.has(x.fase) || (c.tur!=null && c.tur>0.5) || (c.v!=null && c.v>=15)) return 'grande';
   return '';
 }
@@ -266,7 +271,7 @@ function color(tc, x){
   if (c.noche) return tc.capa==='sup' ? 'negro (silueta)' : 'negro o negro-azul';
   if (tc.k==='blade'||tc.k==='spoon') return L>0.3 || tur>0.3 ? 'dorado o negro' : 'plata o cromo';
   // imitadores de pececillo en media agua (spybait, vertical): color de pez pasto, no de cangrejo
-  if (tc.forr==='alburno' && tc.capa==='media' && tc.vel<2) return tur>0.3 ? 'blanco o chartreuse' : 'plata, ghost o shad (imita al ' + pasto + ')';
+  if (tc.forr==='alburno' && tc.capa==='media' && tc.vel<2) return tur>0.3 ? 'blanco o chartreuse' : 'plata, ghost o shad (imita al ' + (JD ? 'pececillo' : pasto) + ')';
   if (tc.capa==='sup') return L>0.3 ? 'negro o colores oscuros' : 'hueso o '+pasto;
   const reac = tc.vel>=2;
   if (reac){ if (tur>0.3) return 'chartreuse o blanco' + (frio && JD ? ', o rojo cangrejo' : '');
@@ -328,7 +333,8 @@ function para(sitio, o){
     if (c.cmd!=null && c.cmd>5) notas.push(`el nivel sube ${n0(c.cmd)} cm al día: pesca lo recién inundado`);
     if (c.noche && FRIA.has(fase)) notas.push('de noche y con el agua fría el pez apenas come: mejor en las horas centrales del día');
     if (c.dTaire!=null && c.dTaire<=-4) notas.push(`el aire ha bajado ${n0(-c.dTaire)} °C: pez más parado`);
-    if (c.turCola && (x.tipo==='cola'||x.tipo==='vegetacion')) notas.push('la lluvia ha enturbiado las colas: tira a contraste y vibración (chatter, spinner, lipless o craw rojo)');
+    if (c.turCola && !(c.tur>0.6) && (x.tipo==='cola'||x.tipo==='vegetacion')) notas.push('la lluvia ha enturbiado las colas: tira a contraste y vibración (chatter, spinner, lipless o craw rojo)');
+    if (c.tur>0.6) notas.push(`agua ${c.muy?'muy ':''}turbia: lanza pegado a la piedra o la madera, más despacio, y repite varias veces el mismo sitio; mejor con sonajero, pala o faldilla voluminosa que el pez note`);
     if (x.postFreza) notas.push('recién pasada la freza: el pez guarda el alevín y come poco unos días; finesse lento y preciso junto al nido y la estructura somera');
   }
   if (a.tc.k==='arig' || b.tc.k==='arig') notas.push('⚠️ A-rig (paraguas): prohibido en muchos tramos por llevar varios anzuelos armados; comprueba la normativa de tu confederación antes de montarlo');

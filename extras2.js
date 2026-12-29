@@ -51,7 +51,24 @@ function vientoAhora(j){
 // Agua superficial ≈ media del aire de los últimos días con inercia (constante ~10 días); sin datos, la normal del mes.
 const NORMAL = STKEY==='jd' ? [9,10,13,16,20,25,28,28,24,19,13,10] : [9,9,11,14,18,22,25,26,24,20,16,12];
 // Medida real de referencia (sonda): corrige la estimación, con un peso que se va perdiendo en unas semanas.
-const AGUA_REF = STKEY==='jd' ? null : {t:16, fecha:'2026-12-10'};   // Caspe: 16 °C medidos por Antonio
+const AGUA_REF = STKEY==='jd' ? {t:12.5, fecha:'2026-12-28', clar:'turbia'} : {t:16, fecha:'2026-12-10'};   // medidos en el agua con la sonda
+// ---- claridad del agua: lo que ve el pescador manda; se va olvidando a partir del tercer día ----
+const CLARIDAD = {clara:{v:-0.8, n:'Clara', d:'el señuelo se ve a más de 2 m'}, algo:{v:0.4, n:'Algo tomada', d:'se ve entre 1 y 2 m'}, turbia:{v:1, n:'Turbia', d:'se pierde entre 30 cm y 1 m'}, muy:{v:1, n:'Muy turbia', d:'se pierde antes de 30 cm'}};
+function claridad(){
+  const ref=AGUA_REF&&AGUA_REF.clar ? {c:AGUA_REF.clar, ts:new Date(AGUA_REF.fecha+'T12:00').getTime()} : null, mia=S('AguaClar',null);
+  const u=[mia,ref].filter(x=>x&&CLARIDAD[x.c]).sort((a,b)=>b.ts-a.ts)[0]; if (!u) return null;
+  const dias=Math.max(0,(Date.now()-u.ts)/864e5); if (dias>14) return null;
+  return {c:u.c, ts:u.ts, dias, v:CLARIDAD[u.c].v, n:CLARIDAD[u.c].n, peso:Math.exp(-Math.max(0,dias-3)/7)};
+}
+// franja de profundidad de la época, corregida por la claridad y, en verano, por la termoclina: la usan Home, sitios y zonas
+function franja(est, t){
+  let r=est.d.slice(); const cc = window.btTecnica && btTecnica.ahora ? btTecnica.ahora() : null, tur = cc && cc.tur!=null ? cc.tur : (STKEY==='jd'?-0.5:0.3);
+  if (tur < -0.3) r=[r[0]+1, r[1]+1.5];                                             // agua clara: el pez aguanta más hondo
+  else if (tur > 0.4){ const k=Math.min(1,(tur-0.4)/0.6); r=[r[0]*(1-0.4*k), r[1]*(1-0.25*k)]; }   // agua turbia: llega menos luz y el pez se pone más arriba y pegado a la estructura
+  if (!['Invierno','Final del invierno','Pre-freza','Otoño tardío'].includes(est.f) && t>=24){ const zT=(STKEY==='jd'?10:7)+Math.max(0,Math.min(4,t-24)); r=[Math.max(r[0],zT-4), Math.min(Math.max(r[1],zT-1), zT)]; }   // verano: pegado a la termoclina, nunca por debajo
+  return [Math.max(0.5,Math.round(r[0]*2)/2), Math.round(r[1]*2)/2];
+}
+const fr = r => r.map(v=>String(v).replace('.',',')).join('-');
 // inercia térmica ESTACIONAL (días): capa de mezcla fina en verano (responde rápido) vs columna isoterma en invierno (lentísima).
 // Así la primavera se detecta antes y la freza cae en fecha, sin perder la inercia larga real del invierno.
 const TAUf = STKEY==='jd' ? (w => w<12?30 : w<20?15 : 9) : (w => w<12?45 : w<20?22 : 12);
@@ -68,7 +85,8 @@ function tempAgua(j){
   if (est===null){ est = clim(hoy); tend = clim(new Date(hoy.getTime()+7*864e5))-est; }
   const modelo = est;
   // Corrección con la última medida (la del usuario manda sobre la de referencia)
-  const med = S('AguaMed', null), ref = med || (AGUA_REF && {t:AGUA_REF.t, ts:new Date(AGUA_REF.fecha+'T12:00').getTime()});
+  const fija = AGUA_REF && {t:AGUA_REF.t, ts:new Date(AGUA_REF.fecha+'T12:00').getTime()}; let med = S('AguaMed', null); if (med && fija && fija.ts>med.ts) med=null;   // la más reciente
+  const ref = med || fija;
   let medida=null;
   if (ref){
     const dias = (Date.now()-ref.ts)/864e5;
@@ -107,24 +125,63 @@ function estacion(t, tend, mesQ){
   return {f:'Verano', d:jd?[6,12]:[3,8], tipos:['veril','casa','loma','punta'], txt:`Agua caliente: el pez busca la sombra y los veriles por encima de la termoclina (≈ ${termo}; mírala en la sonda: debajo apenas hay oxígeno ni pez). Superficie y rana al alba y al anochecer, de día profundo y en sombra; en julio y agosto la noche también da peces.`};
 }
 seccion('tiempo', `<h2>🌡 Agua y estación del black bass</h2><div id="agua2" class="card2">Calculando…</div>
-  <div class="row"><span>📟 Agua medida con la sonda</span><input id="aguaMed" type="number" step="0.1" min="0" max="35" inputmode="decimal" style="width:5em" placeholder="°C"><button id="aguaMedOk">Guardar</button></div>
-  <div class="hint">Si la apuntas, la app la usa en vez de la estimación y la va ajustando con el tiempo de los días siguientes.</div>`, true);
+  <div class="row"><button id="aguaMedOk" class="primary">✏️ Apuntar temperatura y claridad</button></div>
+  <div class="hint">Lo que apuntes manda sobre las estimaciones: cambia la técnica, los colores, la profundidad y los sitios. La claridad vale entera 3 días y luego se va olvidando.</div>`, true);
 let EST=null, TA=null;
-$('aguaMedOk').onclick = async ()=>{
-  const v=parseFloat(String($('aguaMed').value).replace(',','.'));
-  if (!(v>0 && v<36)) return toast('Escribe la temperatura en °C, por ejemplo 16');
-  const j=await wxData();
-  const m = tempAgua(j).modelo;   // estimación sin medidas en este momento
-  SS('AguaMed', {t:v, ts:Date.now(), est:m}); $('aguaMed').value='';
-  toast(`💧 Agua ${n1(v)} °C guardada`); pintaAgua(false);
-};
-async function pintaAgua(abrir){
-  const j=await wxData(); TA=tempAgua(j); EST=estacion(TA.t, TA.tend);
+const cuandoAgua = ts => { const d=Math.round((new Date(diaLocal()+'T12:00')-new Date(diaLocal(new Date(ts))+'T12:00'))/864e5); return d<=0?'hoy':d===1?'ayer':'el '+new Date(ts).toLocaleDateString('es-ES',{day:'numeric',month:'short'}); };
+$('aguaMedOk').onclick = ()=>abreAgua();
+// ---- formulario «agua de hoy»: temperatura y claridad (también sin conexión) ----
+async function guardaAgua(t, c, dia){
+  const ahora=Date.now(), hoy = !dia || dia===diaLocal(), ts = hoy ? ahora : new Date(dia+'T12:00').getTime();
+  if (t!=null) SS('AguaMed', hoy ? {t, ts, est:tempAgua(S('wx2',null)).modelo} : {t, ts});   // de otro día: se compara con la estimación de aquel día
+  if (c) SS('AguaClar', {c, ts});
+  if (window.btTecnica) btTecnica._reset();
+  await pintaAgua(false, S('wx2',null)||{});   // con lo guardado: sin esperar a la red
+  try{ if (window.btTermo){ await btTermo.actualiza(); if (!btTermo.HOY || btTermo.HOY.tur!==(btTecnica.ahora().tur>0.6)) await btTermo.actualiza(); } }catch(e){}
+}
+function abreAgua(){
+  let el=$('aguaDlg'); if (el) el.remove(); el=document.createElement('div'); el.id='aguaDlg';
+  const cl=claridad(), md=TA&&TA.medida; let sel=null;
+  el.innerHTML=`<div class="aqC" role="dialog" aria-label="Agua de hoy"><b class="aqT">💧 ¿Cómo está el agua?</b>
+    <label class="aqL" for="aqTemp">Temperatura que marca la sonda (°C)</label><input id="aqTemp" type="text" inputmode="decimal" autocomplete="off" placeholder="${md?n1(md.t):'12,5'}">
+    <div class="aqL">Claridad: deja caer un señuelo blanco junto a la barca</div>
+    <div class="aqB">${Object.entries(CLARIDAD).map(([k,v])=>`<button type="button" data-c="${k}"><b>${v.n}</b><small>${v.d}</small></button>`).join('')}</div>
+    <label class="aqL" for="aqDia">¿De qué día es?</label><input id="aqDia" type="date" max="${diaLocal()}" value="${diaLocal()}">
+    <div class="aqN" id="aqMal">${[md?`Última temperatura: ${n1(md.t)} °C, ${cuandoAgua(Date.now()-md.dias*864e5)}`:'', cl?`última claridad: ${cl.n.toLowerCase()}, ${cuandoAgua(cl.ts)}`:''].filter(Boolean).join(' · ')}</div>
+    <div class="aqF"><button type="button" id="aqNo">Cancelar</button><button type="button" id="aqOk">Guardar</button></div></div>`;
+  document.body.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch(e){}
+  el.onclick=e=>{ if (e.target===el) return el.remove(); const b=e.target.closest('[data-c]'); if (!b) return;
+    sel = sel===b.dataset.c ? null : b.dataset.c; el.querySelectorAll('[data-c]').forEach(x=>{ const on=x.dataset.c===sel; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on); }); };
+  $('aqNo').onclick=()=>el.remove();
+  $('aqOk').onclick=async()=>{
+    const tx=$('aqTemp').value.trim(), t = tx==='' ? null : +tx.replace(',','.').replace(/\s*°?\s*c?$/i,''), dia=$('aqDia').value||diaLocal(), mal=m=>{ $('aqMal').textContent='⚠️ '+m; $('aqMal').classList.add('mal'); };
+    if (t!==null && !(t>0 && t<36)) return mal('Escribe la temperatura en °C, por ejemplo 12,5');
+    if (t===null && !sel) return mal('Pon la temperatura, la claridad o las dos');
+    if (dia>diaLocal()) return mal('Ese día todavía no ha llegado');
+    $('aqOk').disabled=true; $('aqOk').textContent='Calculando…';
+    try{ await guardaAgua(t===null?null:Math.round(t*10)/10, sel, dia); }catch(e){}
+    el.remove();
+    const partes=[t!==null?`${n1(t)} °C`:'', sel?`agua ${CLARIDAD[sel].n.toLowerCase()}`:''].filter(Boolean).join(' y ');
+    toast(`✅ Apuntado: ${partes}. ${EST.f}: busca ${fr(franja(EST,TA.t))} m. Técnicas, colores y sitios recalculados.`, 7000); };
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+#aguaDlg{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:auto}
+#aguaDlg .aqC{background:var(--panel,#fff);color:var(--text,#1b2430);border:1px solid var(--border,#ccd);border-radius:16px;padding:16px;width:100%;max-width:420px;margin:auto;box-sizing:border-box}
+#aguaDlg .aqT{font-size:19px}#aguaDlg .aqL{display:block;margin:14px 0 6px;font-size:14px;font-weight:600}
+#aguaDlg input{font-size:18px;padding:10px 12px;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--border,#ccd);background:var(--bg,#fff);color:var(--text,#1b2430);min-height:46px}
+#aguaDlg .aqB{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#aguaDlg button{font-size:16px;border-radius:12px;border:1px solid var(--border,#ccd);background:var(--bg,#fff);color:var(--text,#1b2430);padding:10px;min-height:48px;margin:0}
+#aguaDlg .aqB small{display:block;font-size:12px;opacity:.8;margin-top:2px}#aguaDlg .aqB button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+#aguaDlg .aqN{font-size:13px;margin:10px 0 0;min-height:18px}#aguaDlg .aqN.mal{font-weight:700}
+#aguaDlg .aqF{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px}#aguaDlg #aqOk{background:#0f8a50;color:#fff;border-color:#0f8a50;font-weight:700}
+</style>`);
+async function pintaAgua(abrir, guardado){
+  const j=guardado||await wxData(); TA=tempAgua(j); EST=estacion(TA.t, TA.tend);
   const termo = TA.t>=21 ? (STKEY==='jd' ? ' · termoclina hacia 6-10 m' : ' · termoclina hacia 6-9 m') : '';
   const esMedida = TA.medida && TA.medida.dias<1;
-  $('agua2').innerHTML = `<b>💧 Agua ${esMedida?'':'≈ '}${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${EST.d[0]}-${EST.d[1]} m. ${TA.medida ? 'Según la '+TA.fuente+'.' : 'Estimación a partir de la '+TA.fuente+'; no es una medida. Apunta la de la sonda para afinarla.'}</span>`;
+  $('agua2').innerHTML = `<b>💧 Agua ${esMedida?'':'≈ '}${n1(TA.t)} °C</b> ${TA.tend>0.3?'subiendo ↗':TA.tend<-0.3?'bajando ↘':'estable →'}${termo}<br><b>${EST.f}</b>: ${EST.txt}<br><span class="hint">Mejor profundidad ahora: ${fr(franja(EST,TA.t))} m.${claridad()?` Agua <b>${claridad().n.toLowerCase()}</b>, apuntada ${cuandoAgua(claridad().ts)}.`:''} ${TA.medida ? 'Según la '+TA.fuente+'.' : 'Estimación a partir de la '+TA.fuente+'; no es una medida. Apunta la de la sonda para afinarla.'}</span>`;
   const k='agua-'+new Date().toDateString();
-  if (abrir && !S(k,false)){ SS(k,true); setTimeout(()=>toast(`🌡 Agua ≈ ${n1(TA.t)} °C · ${EST.f}: busca ${EST.d[0]}-${EST.d[1]} m. Mira «Dónde pescar hoy» en 🎯`, 9000), 2500); }
+  if (abrir && !S(k,false)){ SS(k,true); setTimeout(()=>toast(`🌡 Agua ≈ ${n1(TA.t)} °C · ${EST.f}: busca ${fr(franja(EST,TA.t))} m. Mira «Dónde pescar hoy» en 🎯`, 9000), 2500); }
   pintaSitios();
 }
 
@@ -185,13 +242,8 @@ function aguaCerca(pts, hh, rM, pmin){
 let demPedido=false;
 function pintaSitios(){
   if (!EST) return;
-  const pu=prefsUsuario(); let rango = pu&&pu.prof ? [Math.max(0.5,(pu.prof[0]+EST.d[0])/2), (pu.prof[1]+EST.d[1])/2] : EST.d.slice();
-  // profundidad objetivo modulada por las condiciones (no fija por época): agua clara → algo más hondo; calor de verano → hacia la termoclina
-  try{ const cc = window.btTecnica && btTecnica.ahora ? btTecnica.ahora() : null; const frias=['Invierno','Final del invierno','Pre-freza','Otoño tardío'];
-    if (cc){ const turb = cc.tur!=null?cc.tur : (STKEY==='jd'?-0.5:0.3);
-      if (turb < -0.3) rango=[rango[0]+1, rango[1]+1.5];                              // agua clara: el pez aguanta más hondo
-      if (!frias.includes(EST.f) && TA.t>=24){ const zT=(STKEY==='jd'?10:7)+Math.max(0,Math.min(4,TA.t-24)); rango=[Math.max(rango[0],zT-4), Math.min(Math.max(rango[1],zT-1), zT)]; }   // verano: pegado a la termoclina, nunca por debajo
-      rango=[Math.max(0.5,rango[0]), rango[1]]; } }catch(e){}
+  const pu=prefsUsuario(), fj=franja(EST,TA.t), rango = pu&&pu.prof ? [Math.max(0.5,(pu.prof[0]+fj[0])/2), (pu.prof[1]+fj[1])/2] : fj;   // la época, la claridad y el calor; y lo que te funciona a ti
+  const cAhora = window.btTecnica ? btTecnica.ahora() : null, turbio = !!(cAhora && cAhora.tur>0.6);
   const desde = lastFix || S('Ramp',null) || null;
   const w = vientoAhora(S('wx2',null));
   const hh = H!==null ? H : (typeof CV!=='undefined' && CV.L!=null ? CV.L : null);   // sin nivel puesto, el embalse lleno (como el mapa)
@@ -206,7 +258,7 @@ function pintaSitios(){
     }
     if (H!==null && s.z!=null){ prof=H-s.z; if (prof<=0.3) return null;
       if (prof>=rango[0] && prof<=rango[1]){ p+=4; why.push(`${n1(prof)} m`);} else { const dd=prof<rango[0]?rango[0]-prof:prof-rango[1]; p+=Math.max(0,3-dd); if(dd<3) why.push(`${n1(prof)} m`); } }
-    else if (s.tipo==='cola' || s.tipo==='vegetacion') { if (EST.d[0]<=3) { p+=2; why.push('somero'); } }
+    else if (s.tipo==='cola' || s.tipo==='vegetacion') { if (Math.min(EST.d[0],rango[0])<=3) { p+=2; why.push(turbio?'somero, con el agua turbia':'somero'); } }
     else if (s.tipo==='veril') { if (EST.d[1]>=7) { p+=2.5; why.push('caída fuerte'); } }
     const ti=EST.tipos.indexOf(s.tipo); if (ti>=0){ p+=3-ti*0.6; }
     if (pu && pu.tipos[s.tipo]) { p+=Math.min(2.5, pu.tipos[s.tipo]/Math.max(1,pu.n)*6); why.push('te ha dado peces'); }
@@ -293,11 +345,13 @@ async function ataque(ll){
   const w=vientoAhora(S('wx2',null)), sol=solAz(new Date(), ll[0], ll[1]);
   const c0=await cv(ll); const prof0 = c0&&!c0.tierra&&H!==null ? H-c0.z : null;
   let best=null;
-  for (let b=0;b<360;b+=30){ const p=dest(ll,b,25), c=await cv(p); if(!c||c.tierra||H===null) continue; const prof=H-c.z; if(prof<2) continue;
+  // a 25 m; en reculas estrechas o sitios someros puede no haber agua a esa distancia: entonces algo más lejos o más cerca
+  for (const [r,min] of [[25,2],[35,2],[15,1.5],[50,1.5]]){ if (best) break;
+  for (let b=0;b<360;b+=30){ const p=dest(ll,b,r), c=await cv(p); if(!c||c.tierra||H===null) continue; const prof=H-c.z; if(prof<min) continue;
     let s=prof*0.15;                                       // un poco más hondo es mejor para la barca
     if (w && w.v>=6){ const dif=Math.abs(((b-(w.dir+180)+540)%360)-180); s+= (180-dif)/90; }   // a sotavento: el viento te aleja del sitio en vez de echarte encima
     if (sol.alt>5){ const dif=Math.abs(((b-sol.az+540)%360)-180); s+= dif<60 ? -1.2 : 0.4; }   // sin el sol a la espalda: tu sombra no cae sobre el sitio
-    if (!best || s>best.s) best={b, s, p, prof}; }
+    if (!best || s>best.s) best={b, s, p, prof, r}; } }
   return {best, w, sol, prof0};
 }
 async function montaAtaque(ll, tipo){
@@ -314,17 +368,17 @@ async function montaAtaque(ll, tipo){
 // navegar DIRECTO al punto de la barca (desde la Home): al llegar salta solo el panel de cómo pescarla
 window.btAtaqueIr = async (la,lo,tipo)=>{
   const ll=[+la,+lo]; map.closePopup(); const a=await montaAtaque(ll,tipo);
-  if(!a){ toast('Pon el % del embalse para calcular el punto de la barca; de momento te llevo al sitio.'); if(window.goTo) goTo(ll[0],ll[1],'Destino'); return; }
+  if(!a){ toast(H===null ? 'Pon el % del embalse para calcular el punto de la barca; de momento te llevo al sitio.' : 'Aquí no hay un punto claro para parar la barca: te llevo al sitio. Acércate despacio mirando la sonda.', 7000); if(window.goTo) goTo(ll[0],ll[1],'Destino'); return; }
   if(window.goTo) goTo(a.best.p[0],a.best.p[1],'Posición de ataque');
   toast('Te llevo al punto de la barca 🚤; al llegar te enseño cómo pescarla', 6000);
 };
 window.btAtaque = async (la,lo,tipo)=>{
   const ll=[+la,+lo]; map.closePopup(); const a=await montaAtaque(ll,tipo);
-  if(!a) return toast('No encuentro una posición con al menos 2 m de agua alrededor (pon el % del embalse).');
+  if(!a) return toast('No encuentro alrededor un punto con agua suficiente para la barca'+(H===null?' (pon el % del embalse).':'.'));
   const w=a.w, sol=a.sol, lanza=window._atq.lanza, tec=window._atq.tec;
-  const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~25 m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${lanza}</b>.`
+  const txt = `<b>🎯 Cómo atacarla</b><br>Coloca la barca a ~${a.best.r} m al <b>${dir8(a.best.b)}</b> de la estructura (${n1(a.best.prof)} m de agua) y lanza hacia el <b>${lanza}</b>.`
     + (w&&w.v>=6 ? `<br>🌬 Viento del ${dir8(w.dir)} (${Math.round(w.v)} km/h): ${Math.abs(((a.best.b-w.dir+540)%360)-180)<60?'quedas a sotavento: el viento te aleja del sitio en vez de echarte encima; sujeta con el eléctrico o el ancla y lanza contra el viento con un señuelo pesado.':'te sujeta de costado; corrige con el eléctrico y no te dejes caer encima del sitio.'}` : '<br>🌬 Poco viento: acércate en silencio con el eléctrico.')
-    + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: te pongo con el sol de cara o de lado para que tu sombra y la de la barca no caigan sobre el sitio${STKEY==='jd'?' (en agua clara espanta mucho)':''}. La sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>: lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
+    + (sol.alt>5 ? `<br>☀️ Sol al ${dir8(sol.az)}: te pongo con el sol de cara o de lado para que tu sombra y la de la barca no caigan sobre el sitio${window.btTecnica&&btTecnica.ahora().tur<-0.3?' (en agua clara espanta mucho)':''}. La sombra de la estructura cae hacia el <b>${dir8((sol.az+180)%360)}</b>: lanza también a ese lado.` : '<br>🌙 Con poca luz el pez sale de la estructura: lanza por fuera y por encima.')
     + (a.prof0!=null ? `<br>La estructura está a ${n1(a.prof0)} m.` : '')
     + `<br><button onclick="goTo(${a.best.p[0]},${a.best.p[1]},'Posición de ataque')">🧭 Llévame a la posición</button>`
     + (tec ? ` <button onclick="btVerTecnica()">🎣 Cómo pescarla</button><br><span class="hint">Al llegar a la posición de la barca te enseño cómo pescarla.</span>` : '');
@@ -469,5 +523,6 @@ setTimeout(()=>nivelAuto(false), 3000);
 
 // arranque
 pintaAgua(true); setTimeout(pintaViento, 3500);
+window.btAgua = {abrir:abreAgua, guarda:guardaAgua, claridad, franja, fr, cuandoAgua, CLARIDAD};
 window.btDebug2 = {wxData, NORMAL, vientoAhora, profFondo, aguaCerca, ataque, pintaSitios, tempAgua, estacion, solAz, SITIOS:()=>SITIOS, pintaViento, vtLayer, nivelAuto};
 })();

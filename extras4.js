@@ -72,6 +72,18 @@ function vientoDe(hoy, m){
   if (o && o.n){ const mx=Math.max(...o.sect), s=o.sect.indexOf(mx); return {dir:s*45, v:0.6*o.v/o.n, peso:mx/o.n, fuente:'típico del mes'}; }
   return null;
 }
+// comprueba un punto con el mapa del fondo de más detalle: lo mueve hasta 40 m al agua de la profundidad buscada; null si allí no hay agua de verdad
+async function fino(ll, h, franja){
+  const cv=(window.btDebug||{}).cotaVaso; if (!cv) return {ll};
+  const kx=111320*Math.cos(ll[0]*Math.PI/180), mueve=(p,r,b)=>[p[0]+r*Math.cos(b)/111320, p[1]+r*Math.sin(b)/kx];
+  const hondo=async p=>{ const c=await cv(p); return c===null ? undefined : c.tierra ? 0 : h-c.z; };
+  let otro=null;
+  for (const r of [0,10,20,30,40]) for (let k=0;k<(r?8:1);k++){ const p=mueve(ll,r,k*Math.PI/4), d=await hondo(p); if (d===undefined) return {ll}; if (d<1) continue;
+    const enFranja = d>=franja[0]-0.5 && d<=franja[1]+0.5; if (!enFranja && otro) continue;
+    let agua=true; for (let j=0;j<4&&agua;j++) if (!((await hondo(mueve(p,10,j*Math.PI/2)))>0.8)) agua=false;
+    if (!agua) continue; if (enFranja) return {ll:p, d}; otro={ll:p, d}; }
+  return otro && otro.d>=franja[0]*0.5 && otro.d<=franja[1]*1.5 ? otro : null;
+}
 async function calcula(sel){
   const hoy = sel==='hoy', ahora=new Date(), m = hoy ? ahora.getMonth() : +sel;
   const dia = hoy ? ahora : new Date(ahora.getFullYear(), m, 15, 12);
@@ -80,10 +92,12 @@ async function calcula(sel){
   let t, tend;
   if (hoy && D2().tempAgua){ const ta=D2().tempAgua(S('wx2',null)); t=ta.t; tend=ta.tend; }
   else { const N=D2().NORMAL||[9,9,11,14,18,22,25,26,24,20,16,12]; t=N[m]; tend=(N[(m+1)%12]-N[(m+11)%12])/2/4.3; }
-  const EST = D2().estacion ? D2().estacion(t, tend, m) : {f:'Otoño', d:[2,6]};
+  let EST = D2().estacion ? D2().estacion(t, tend, m) : {f:'Otoño', d:[2,6]};
+  if (hoy && window.btAgua) EST={...EST, d:btAgua.franja(EST,t)};   // hoy: con la claridad que se ha visto en el agua
+  const turbio = !!(hoy && window.btTecnica && btTecnica.ahora().tur>0.6);
   const vt = vientoDe(hoy, m);
   const tarde = !!TARDE[EST.f];
-  const key = `${h.toFixed(1)}|${diaLocal(dia)}|${n1(t)}|${EST.f}|${vt?Math.round(vt.dir/10)+'/'+Math.round(vt.v):'-'}`;
+  const key = `${h.toFixed(1)}|${diaLocal(dia)}|${n1(t)}|${EST.f}|${EST.d.join('-')}|${vt?Math.round(vt.dir/10)+'/'+Math.round(vt.v):'-'}`;
   if (hoy && HOY && HOY.key===key) return HOY;
   if (CACHE[key]) return CACHE[key];
   await D3().cargaDEM();
@@ -174,14 +188,16 @@ async function calcula(sel){
   const vals=[]; for (const i of idx) if (!isNaN(sc[i])) vals.push(sc[i]); vals.sort((a,b)=>b-a);
   const umbral = vals.length ? vals[Math.floor(vals.length*0.12)] : Infinity, top = vals.length ? vals[0] : 0;
   const orden=idx.filter(i=>sc[i]>=umbral).sort((a,b)=>sc[b]-sc[a]), zonas=[];
-  for (const i of orden){ if (zonas.length>=6) break; const x=i%W, y=(i/W)|0, ll=t2ll(DEM.x0+(x+0.5)/DEM.T, DEM.y0+(y+0.5)/DEM.T, 13);
+  let intentos=0; for (const i of orden){ if (zonas.length>=6) break; const x=i%W, y=(i/W)|0, ll=t2ll(DEM.x0+(x+0.5)/DEM.T, DEM.y0+(y+0.5)/DEM.T, 13);
     if (dep[i]<1 || x<1 || y<1 || x>=W-1 || y>=Hh-1) continue;   // nunca en la orilla ni fuera: al menos 1 m y agua alrededor
     let rodeada=true; for (let a=-1;a<=1&&rodeada;a++) for (let b=-1;b<=1;b++) if (!agua((y+a)*W+x+b)){ rodeada=false; break; }
     if (!rodeada) continue;
     if (zonas.some(z=>distM(z.ll,ll)<800)) continue;
-    zonas.push({i, ll, d:dep[i], dT:dT[i], dTn:dTn[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], pend:pend[i], ds:DS[i]/3*pm, s:sc[i]}); }
+    if (++intentos>80) break;
+    const q=await fino(ll, h, EST.d); if (!q) continue;   // el mapa grueso se equivoca junto a los cortados: se confirma con el fino
+    zonas.push({i, ll:q.ll, d:q.d!=null?q.d:dep[i], dT:dT[i], dTn:dTn[i], sol:sol[i], abrigo:abrigo[i], bat:bat[i], afl:afl[i], pend:pend[i], ds:DS[i]/3*pm, s:sc[i]}); }
   let mn=0, mx=0; for (const i of idx){ if (dT[i]<mn) mn=dT[i]; if (dT[i]>mx) mx=dT[i]; }
-  const R_ = {key, hoy, m, dia, h, t, tend, EST, F, pref, vt, estrat, idx, dep, dT, dTb, dTn, sc, sol, abrigo, bat, afl, pend, umbral, top, zonas, mn, mx, sinNivel:H===null, ts:Date.now()};
+  const R_ = {key, hoy, m, dia, h, t, tend, EST, F, pref, vt, estrat, idx, dep, dT, dTb, dTn, sc, sol, abrigo, bat, afl, pend, umbral, top, zonas, mn, mx, tur:turbio, sinNivel:H===null, ts:Date.now()};
   for (const k in CACHE) delete CACHE[k];
   CACHE[key]=R_; return R_;
 }
@@ -238,7 +254,7 @@ function textos(R){
   const frio = R.mn<-0.4 ? `lo más frío a ${sg(R.mn)} °C` : '';
   $('tmInfo').innerHTML = `<b>${cuando}: ${esc(R.EST.f)}</b> · agua del centro ≈ ${n1(R.t)} °C${R.tend>0.3?' (subiendo)':R.tend<-0.3?' (bajando)':''}${calor||frio?` · ${[calor,frio].filter(Boolean).join(', ')}`:''}.<br>`
     + `🐟 ${R.pref>0.3?'Busca el agua <b>más caliente</b>':R.pref<-0.3?'Busca el agua <b>más fresca</b>':'La temperatura importa menos que la sombra, el viento y el pasto'}: ${R.F.txt}<br>`
-    + `Profundidad que se busca: <b>${R.EST.d[0]}-${R.EST.d[1]} m</b>. ${R.vt?`Viento ${R.vt.fuente}: del ${dir8(R.vt.dir)}, ≈ ${n0(R.vt.v)} km/h${R.estrat?' (con el agua estratificada, empuja el agua caliente hacia la orilla que lo recibe)':''}.`:'Sin datos de viento.'}`
+    + `Profundidad que se busca: <b>${R.EST.d.map(v=>String(v).replace('.',',')).join('-')} m</b>. ${R.vt?`Viento ${R.vt.fuente}: del ${dir8(R.vt.dir)}, ≈ ${n0(R.vt.v)} km/h${R.estrat?' (con el agua estratificada, empuja el agua caliente hacia la orilla que lo recibe)':''}.`:'Sin datos de viento.'}`
     + (R.sinNivel ? '<br>⚠️ <b>Pon el % del embalse</b> en 💧 Nivel: ahora se calcula con el embalse lleno.' : '');
   $('tmList').innerHTML = R.zonas.map((z,n)=>`<div class="site" data-z="${n}"><span class="r">${n+1}</span><div>🎯 ${zonaTxt(R,z)}${(t=>t?`<br><span class="tec2">${t.linea}</span>`:'')(tecZona(R,z))}<br><span class="hint" id="tmZ${n}"></span></div></div>`).join('') || '<div class="hint">No hay zonas que encajen con esta época y este nivel.</div>';
   // dónde cae cada zona: tramo del embalse, km desde la presa y si está dentro de una recula

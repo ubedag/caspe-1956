@@ -1,7 +1,7 @@
 // Teselas: primero desde la caché (se guardan con "Descargar todo").
 // Página y datos: primero desde internet si hay, para recibir actualizaciones; si no, desde la caché.
 const TILES='caspe-v3';            // misma caché que usa el botón "Descargar todo": no se borra al actualizar
-const CORE='caspe-core-v49';
+const CORE='caspe-core-v50';
 const EXTRA='caspe-extra';           // mapas antiguos, fotos de otros años y satélite guardados: tampoco se borra al actualizar
 const FILES=['./','index.html','inicio.html','lib/leaflet.js','lib/leaflet.css','detecciones.js','manifest.json','nativo.js','clima.js','extras.js','extras2.js','extras3.js','extras4.js','leyenda.js','tecnica.js','copia.js','home.js','mapas.js','tiempo.js','offline.js','vista3d.html','vista3d.js','lib/three.module.min.js','lib/OrbitControls.js','icon.png','icon-192.png','icon-512.png','apple-touch-icon.png','favicon.png','tiles.json','niveles.json','icon-maskable-512.png'];
 let lenta=0;   // última vez que la red no contestó a tiempo (mala cobertura)

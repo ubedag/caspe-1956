@@ -434,8 +434,9 @@ async function sinPrevision(browser, emb, ruta) {
       for (const a of Object.values(j.aemet)) a.horas = Array.from({length: 47}, (_, i) => ({t: new Date(Date.now() + (i - 6) * 36e5).toLocaleString('sv-SE', {timeZone: 'Europe/Madrid'}).slice(0, 13).replace(' ', 'T') + ':00', v: 14, dir: 'E', racha: 22, temp: 12, hr: 60, mm: 0, cielo: 'Poco nuboso'}));
       r.fulfill({json: j}); });
     await p.goto(`http://localhost:${PORT}/${ruta}`, {waitUntil: 'commit'});
-    const lista = await p.waitForFunction(() => { const h = document.getElementById('btHome'); return h && h.classList.contains('on') && /cota/.test(h.innerText) && /14 km\/h/.test(h.innerText) && [...h.querySelectorAll('.hDonde')].length && [...h.querySelectorAll('.hDonde')].every(e => /presa/.test(e.innerText)); }, null, {timeout: 40000}).then(() => true).catch(() => false);
+    const lista = await p.waitForFunction(() => { const h = document.getElementById('btHome'); return h && h.classList.contains('on') && /cota/.test(h.innerText) && /14 km\/h/.test(h.innerText) && [...h.querySelectorAll('.hDonde')].length && [...h.querySelectorAll('.hDonde')].every(e => /presa/.test(e.innerText)) && h.querySelector('#hZonas .hGo') && !window._mal && (window._mal = btTermo.HOY.sinNivel || Math.abs(btTermo.HOY.h - H) > 0.3 ? 'zonas de otro nivel' : '', !window._mal); }, null, {timeout: 40000}).then(() => true).catch(() => false);
     ok(E, 'la Home se completa sola: nivel, viento de AEMET y dónde está cada sitio', lista, (await p.$eval('#btHome', e => e.innerText)).replace(/\n+/g, ' / ').slice(0, 200));
+    ok(E, 'la Home nunca enseña zonas calculadas con otro nivel', !(await p.evaluate(() => window._mal)), await p.evaluate(() => `${btTermo.HOY.h} / ${H}`));
     const r = await p.evaluate(async () => { btHome.cerrar(); await new Promise(x => setTimeout(x, 400)); const a = document.getElementById('btHomeBtn').getBoundingClientRect(), b = document.getElementById('chip').getBoundingClientRect(), m = STKEY === 'jd' ? [38.2256, -3.9739] : [41.3692, 0.2726], c = await btDebug3.contextoAgua(m[0], m[1]);
       return {pisa: !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), km: c && c.km, tor: document.getElementById('torInfo').innerText, wx: document.getElementById('wx').innerText.includes('AEMET')}; });
     ok(E, 'el botón «Hoy» no queda tapado', !r.pisa); ok(E, 'los kilómetros se cuentan desde el muro de la presa', r.km != null && r.km < 0.15, r.km + ' km');
@@ -445,6 +446,20 @@ async function sinPrevision(browser, emb, ruta) {
       let al = document.getElementById('alerta'); if (!al) { al = document.createElement('div'); al.id = 'alerta'; al.textContent = '⚠️ Poca agua'; document.body.appendChild(al); } al.style.display = 'block'; const A = al.getBoundingClientRect(), P = pa(), N = document.getElementById('navBox');
       return {panel: !!P, pisa: P && A.bottom > P.top && A.top < P.bottom, nav: N.innerText.slice(0, 40), alto: N.offsetHeight}; });
     ok(E, 'al llegar: tarjeta pequeña, panel de cómo pescarlo y ningún aviso encima', n.panel && !n.pisa && /Has llegado/.test(n.nav) && n.alto < 90, JSON.stringify(n));
+    // agua medida por el pescador: se apunta SIN CONEXIÓN desde la Home y cambia técnica, color, profundidad y zonas
+    await ctx.setOffline(true); const ag = {};
+    for (const [cl, t] of [['clara', '12,5'], ['turbia', '12,5']]) {
+      await p.evaluate(() => { map.closePopup(); btHome.abrir(); }); await p.locator('#btHome .hToca').nth(1).click(); await p.click('#aqOk'); const vacio = await p.$eval('#aqMal', e => e.innerText);
+      await p.fill('#aqTemp', t); await p.click(`#aguaDlg [data-c=${cl}]`); await p.click('#aqOk'); await p.waitForSelector('#aguaDlg', {state: 'detached', timeout: 60000}); await p.waitForTimeout(2500);
+      ag[cl] = await p.evaluate(() => { const c = {L: -0.6, noche: false}, f = btDebug2.estacion(btDebug2.tempAgua(store.get(STKEY + 'wx2')).t, 0).f, r = btTecnica.para({tipo: 'punta', prof: 5}, {fase: f, c}), h = document.querySelector('#btHome .hCond').innerText;
+        return {t: btDebug2.tempAgua(store.get(STKEY + 'wx2')).t, fr: btTermo.HOY.EST.d, tec: r.principal, col: r.color, por: r.por.join(), h, z: btTermo.HOY.zonas.map(z => z.d).reduce((a, b) => a + b, 0) / btTermo.HOY.zonas.length}; }); ag[cl].vacio = vacio; }
+    await ctx.setOffline(false); const c1 = ag.clara, c2 = ag.turbia, aj = JSON.stringify(ag).slice(0, 700);
+    ok(E, 'apuntar el agua sin conexión: se ve en la Home y no deja guardar vacío', /12,5 °C/.test(c2.h) && /Turbia/.test(c2.h) && /Clara/.test(c1.h) && /Pon la temperatura/.test(c1.vacio) && Math.abs(c2.t - 12.5) < 0.05, aj);
+    ok(E, 'agua turbia: cambia técnica y color, y busca más somero que con agua clara', c1.tec !== c2.tec && /chartreuse|negro|dorado/.test(c2.col) && !/chartreuse|negro/.test(c1.col) && /turbia/.test(c2.por) && c2.fr[0] < c1.fr[0] && c2.fr[1] < c1.fr[1] && c2.z < c1.z, aj);
+    const v = await p.evaluate(() => { const g = store.get(STKEY + 'AguaClar'), r = []; for (const d of [2, 9, 15]) { store.set(STKEY + 'AguaClar', {c: 'muy', ts: Date.now() - d * 864e5}); const c = btAgua.claridad(); r.push(c && c.c === 'muy' ? +c.peso.toFixed(2) : null); } store.set(STKEY + 'AguaClar', g); return r; });
+    ok(E, 'la claridad apuntada caduca: entera 2 días, menos a los 9, nada a los 15', emb === 'jandula' ? v[2] === null : v[0] === 1 && v[1] > 0.3 && v[1] < 0.6 && v[2] === null, JSON.stringify(v));
+    const zf = await p.evaluate(async () => { const o = []; for (const z of btTermo.HOY.zonas) { const c = await btDebug.cotaVaso(z.ll), d = c && !c.tierra ? H - c.z : -99, q = await btDebug2.ataque(z.ll); o.push([+z.d.toFixed(1), +d.toFixed(1), q.best ? +q.best.prof.toFixed(1) : null]); } return o; });
+    ok(E, 'cada zona está en agua de verdad, con la profundidad que dice y sitio para la barca', zf.length >= 3 && zf.every(z => Math.abs(z[0] - z[1]) < 1 && z[2] >= 1.5), JSON.stringify(zf));
     ok(E, 'la previsión y la alarma de tormenta usan AEMET y lo dicen', r.wx && /22 km\/h/.test(r.tor), JSON.stringify(r)); ok(E, 'sin errores de JavaScript', !errs.length, errs.join(' | '));
   } finally { await ctx.close(); }
 }

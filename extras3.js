@@ -456,7 +456,7 @@ function estCercana(la,lo){
 }
 async function contextoCaptura(c){
   const x={}; try{
-    const tw=D2().tempAgua, es=D2().estacion; if (tw){ const t=tw(S('wx2',null)); x.agua=Math.round(t.t*10)/10; if (es) x.fase=es(t.t,t.tend).f; }
+    const tw=D2().tempAgua, es=D2().estacion; if (tw){ const t=tw(S('wx2',null)); x.agua=Math.round(t.t*10)/10; if (es) x.fase=es(t.t,t.tend).f; const cl=window.btAgua&&btAgua.claridad(); if (cl && cl.dias<=3) x.clar=cl.n.toLowerCase(); }
     const h=nivelAhora(); if (h!==null) x.cota=Math.round(h*100)/100; x.nivel=tendencia();
     const cv=D1().cotaVaso, z=cv && await cv([c.lat,c.lon]); if (z && z.z!=null && h!==null && h>z.z) x.prof=Math.round((h-z.z)*10)/10;
     const o=await contextoAgua(c.lat,c.lon).catch(()=>null); if (o && !o.fuera){ x.tramo=o.tramo; x.km=Math.round(o.km*10)/10; if (o.orilla!=null) x.orilla=Math.round(o.orilla); if (o.mira!=null) x.mira=dir8(o.mira); x.recula=!!o.recula; if (o.recula&&o.recula.orden) x.punta=o.recula.orden; }
@@ -466,7 +466,7 @@ async function contextoCaptura(c){
   }catch(e){}
   return x;
 }
-const ctxTxt = x => !x ? '' : [x.agua!=null&&`💧 ${n1(x.agua)} °C`, x.fase, x.nivel&&`nivel ${x.nivel==='sube'?'subiendo':x.nivel==='baja'?'bajando':'estable'}`, x.prof!=null&&`${n1(x.prof)} m (mapa)`, x.tramo, x.recula&&(x.punta?`${x.punta}.ª punta de recula`:'en recula'), x.mira&&`ladera al ${x.mira}`, x.sol&&(x.sol==='sol'?'☀️ al sol':x.sol==='sombra'?'⛰ en sombra':'🌙 de noche')].filter(Boolean).join(' · ');
+const ctxTxt = x => !x ? '' : [x.agua!=null&&`💧 ${n1(x.agua)} °C`, x.clar&&`agua ${x.clar}`, x.fase, x.nivel&&`nivel ${x.nivel==='sube'?'subiendo':x.nivel==='baja'?'bajando':'estable'}`, x.prof!=null&&`${n1(x.prof)} m (mapa)`, x.tramo, x.recula&&(x.punta?`${x.punta}.ª punta de recula`:'en recula'), x.mira&&`ladera al ${x.mira}`, x.sol&&(x.sol==='sol'?'☀️ al sol':x.sol==='sombra'?'⛰ en sombra':'🌙 de noche')].filter(Boolean).join(' · ');
 if (typeof openCatch==='function'){ const _oc=openCatch; openCatch=function(ll,c){ _oc(ll,c);
   $('cCol').value = c ? (c.color||'') : S('LastCol','');
   $('cTec').value = c ? (c.tec||'') : S('LastTec','');

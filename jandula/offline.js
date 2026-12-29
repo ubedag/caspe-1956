@@ -113,6 +113,7 @@ addEventListener('online',()=>{ anios(); mtns(); }); addEventListener('offline',
 // ================= 4. LISTO PARA SALIR SIN COBERTURA =================
 const box=$('dlBox');
 if (box && WEB){ const d=document.createElement('div'); d.style.marginTop='10px'; d.innerHTML='<b>📴 ¿Listo para salir sin cobertura?</b><div id="ofLista"></div><div class="hint" id="ofInfo"></div>'; box.appendChild(d); }
+let bajando=false;
 async function estado(){
   const el=$('ofLista'), R=[]; if (!el) return R;
   const L_=await lista(), esp=L_.filter(u=>u.startsWith('tiles/')).length; let n=0;
@@ -130,7 +131,7 @@ async function estado(){
   // en el iPhone, el icono de la pantalla de inicio y Safari guardan cada uno lo suyo
   const safari=/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   el.innerHTML=(safari?'<div class="ofAv" style="border-color:#ef6c00"><b>Estás en Safari, no en el icono de la app.</b> Lo que descargues aquí no pasa al icono. Pulsa Compartir → «Añadir a pantalla de inicio», abre la app desde el icono y descárgalo todo allí.</div>':'')+R.map(x=>`<div class="ofL">${x.ok?'✅':'⬜'} ${esc(x.t)}</div>`).join('')+`<div class="ofL">${nf?'✅':'➖'} Fotos de otros años: ${nf} de ${YEARS.length} (opcional, en 🗺 Capas)</div>`
-    + (R.every(x=>x.ok) ? '<div class="ofL"><b>Todo listo.</b></div>' : '<div class="ofL"><b>Pulsa «Descargar todo» con wifi</b> para completar lo que falta.</div>');
+    + (bajando ? '<div class="ofL"><b>⏳ Todavía descargando: no cierres la app ni apagues la pantalla.</b></div>' : R.every(x=>x.ok) ? '<div class="ofL"><b>✅ Todo listo para salir sin cobertura.</b></div>' : '<div class="ofL"><b>Pulsa «Descargar todo» con wifi</b> para completar lo que falta.</div>');
   return R;
 }
 async function previsiones(forzar){
@@ -141,7 +142,7 @@ async function previsiones(forzar){
 }
 // lo que «Descargar todo» añade a los mapas
 async function prepara(){
-  const I=$('ofInfo'), mal=[], paso=async(n,f)=>{ I.textContent=`Guardando ${n}…`; try{ await f((i,t)=>{ if (i%10===0||i===t) I.textContent=`Guardando ${n}: ${i} de ${t}…`; }); }catch(e){ mal.push(`${n} (${e.message||e})`); } };
+  const I=$('ofInfo'), mal=[]; const mm=$('mmChk'); if (mm&&mm.onclick) mm.onclick(); await estado(); const paso=async(n,f)=>{ I.textContent=`Guardando ${n}…`; try{ await f((i,t)=>{ if (i%10===0||i===t) I.textContent=`Guardando ${n}: ${i} de ${t}…`; }); }catch(e){ mal.push(`${n} (${e.message||e})`); } await estado(); };
   await paso('la previsión', ()=>previsiones(true));
   for (const o of $('mtnLay').options) await paso('el mapa antiguo «'+o.textContent+'»', p=>guardaIgn('mtn',o.value,p));
   const c=await caches.open(EXTRA);
@@ -149,10 +150,10 @@ async function prepara(){
   await paso('la temperatura del agua', p=>D3().guardaSat('tmp',c,p));
   await paso('el nivel por satélite', async()=>SS('SatNivG', await D3().nivelSatelite()));
   I.textContent = mal.length ? `No se pudo guardar: ${mal.join(' · ')}. Pulsa otra vez «Descargar todo» más tarde.` : '';
-  mtns(); await estado(); return mal;
+  bajando=false; mtns(); await estado(); return mal;
 }
 const dl=$('dlAll');
-if (dl && dl.onclick && WEB){ const base=dl.onclick; dl.onclick=async()=>{ await base(); if (!/Todo descargado/.test($('dlInfo').textContent)) return estado(); dl.disabled=true; try{ await prepara(); }finally{ dl.disabled=false; } }; }
+if (dl && dl.onclick && WEB){ const base=dl.onclick; dl.onclick=async()=>{ bajando=true; estado(); try{ await base(); if (!/Todo descargado/.test($('dlInfo').textContent)) return; const fin=$('dlInfo').textContent; $('dlInfo').textContent='✓ Mapas guardados. Ahora faltan la previsión, el mapa antiguo y el satélite: mira la lista de abajo.'; dl.disabled=true; await prepara(); $('dlInfo').textContent=fin; }finally{ bajando=false; dl.disabled=false; estado(); } }; }
 async function borra(){ await caches.delete(EXTRA); ['IgnG','SatG','SatNivG'].forEach(k=>localStorage.removeItem(STKEY+k)); anios(); mtns(); estado(); }
 
 pintaAemet(S('Aemet',null)); pintaMod(S('Mod',null)); anios(); mtns();

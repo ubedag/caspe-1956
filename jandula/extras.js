@@ -94,6 +94,7 @@ const tilesF = new Map();
 async function tileFondo(z,x,y){
   const k=z+'/'+x+'/'+y; if (tilesF.has(k)) return tilesF.get(k);
   const p = new Promise(ok=>{ const im=new Image(); im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0); ok(g.getImageData(0,0,256,256).data); }catch(e){ ok(null); } }; im.onerror=()=>ok(undefined); im.src=`tiles/fondo/${z}/${x}/${y}.png`; });
+  p.then(d=>{ if (!d) setTimeout(()=>{ if (tilesF.get(k)===p) tilesF.delete(k); }, 15000); });   // un fallo puntual (red, memoria) no se da por bueno toda la sesión
   tilesF.set(k,p); if (tilesF.size>60) tilesF.delete(tilesF.keys().next().value); return p;
 }
 async function cotaVaso(ll){

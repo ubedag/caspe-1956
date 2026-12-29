@@ -33,6 +33,7 @@ css.textContent = `#btHome{position:fixed;inset:0;z-index:1200;background:var(--
 #btHome .hBtns{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg,#061018) 22%);padding-top:14px;margin-top:6px}
 #btHome .hMapa{width:100%;padding:14px;font-size:16px;border-radius:12px;background:#0f9d58;color:#fff;border:none;font-weight:700}
 #btHome .hAlt{display:block;width:100%;background:none;border:none;color:var(--muted,#9fb2bd);font-size:13px;margin-top:10px;padding:6px;text-decoration:underline}
+#btHome .hToca{text-align:left;font:inherit;color:inherit;cursor:pointer;border-color:#1a73e8;margin:0;min-height:48px}#btHome .hToca small{opacity:.8}
 #btHome .hLoad{color:var(--muted,#9fb2bd);font-size:14px;padding:10px 0}
 #btHomeBtn{position:fixed;top:max(10px,env(safe-area-inset-top));right:66px;z-index:620;
   background:rgba(10,20,32,.92);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:16px;height:32px;padding:0 13px;font:600 13px system-ui;box-shadow:0 1px 6px #0007}`;
@@ -55,12 +56,14 @@ function condiciones(){
   try{ EST = TA && D.estacion && D.estacion(TA.t, TA.tend); }catch(e){}
   try{ W = D.vientoAhora && D.vientoAhora(wx); }catch(e){}
   const chips=[];
-  if (TA) chips.push(`<div class="hChip">💧 Agua<br><b>${n1(TA.t)} °C</b> ${TA.tend>0.3?'↗':TA.tend<-0.3?'↘':'→'}${TA.medida?'':' (est.)'}</div>`);
+  const A=window.btAgua, cl=A&&A.claridad(), md=TA&&TA.medida, tc=window.btTecnica&&btTecnica.ahora?btTecnica.ahora().tur:null;
+  if (TA) chips.push(`<button type="button" class="hChip hToca" onclick="btAgua.abrir()">💧 Agua ✏️<br><b>${n1(TA.t)} °C</b> ${TA.tend>0.3?'↗':TA.tend<-0.3?'↘':'→'} <small>${md?(md.dias<1?'medida':'según tu medida'):'estimada'}</small></button>`);
+  if (A) chips.push(`<button type="button" class="hChip hToca" onclick="btAgua.abrir()">👁 Claridad ✏️<br><b>${cl?E(cl.n):tc>0.6?'Turbia':tc>=0?'Algo tomada':'Clara'}</b> <small>${cl?E(A.cuandoAgua(cl.ts)):'supuesta'}</small></button>`);
   if (EST) chips.push(`<div class="hChip">🗓 Época<br><b>${E(EST.f)}</b></div>`);
   if (typeof H!=='undefined' && H!=null) chips.push(`<div class="hChip">📏 Nivel<br><b>cota ${n1(H)} m</b></div>`);
   else { const p=store.get(STKEY+'Pct',null); chips.push(`<div class="hChip">📏 Nivel<br><b>${p!=null?n0(p)+' %':'ponlo en 💧'}</b></div>`); }
   if (W) chips.push(`<div class="hChip">💨 Viento<br><b>${n0(W.v)} km/h</b> del ${DIR8(W.dir)}${W.nub!=null?` · ${n0(W.nub)}% nubes`:''}</div>`);
-  const prof = EST ? `<div class="hChip" style="flex-basis:100%">🎯 Busca hoy a <b>${EST.d[0]}–${EST.d[1]} m</b></div>` : '';
+  const prof = EST ? `<div class="hChip" style="flex-basis:100%">🎯 Busca hoy a <b>${A?A.fr(A.franja(EST,TA.t)):EST.d.join('-')} m</b></div>` : '';
   return {TA, EST, html:`<div class="hCond">${chips.join('')}${prof}</div>`};
 }
 
@@ -103,8 +106,10 @@ async function pintaZonas(){
   const cont = $('hZonas'); if (!cont) return;
   const T=window.btTermo; if (!T){ cont.innerHTML='<p class="hLoad">Abre 🎯 «Sitios de pesca» en el mapa para ver las zonas.</p>'; return; }
   try{
+    const vieja = r => !!r && H!==null && (r.sinNivel || Math.abs(r.h-H)>0.3);   // calculadas con otro nivel (p. ej. el embalse lleno, antes de llegar el de hoy): podrían estar en seco
     let R = T.HOY;
-    if (!R || !R.zonas || !R.zonas.length){ if (T.actualiza) await Promise.resolve(T.actualiza()); R = T.HOY; }
+    for (let i=0; i<3 && (!R || !R.zonas || !R.zonas.length || vieja(R)); i++){ if (T.actualiza) await Promise.resolve(T.actualiza()); R = T.HOY; }
+    if (vieja(R)) return;   // sigue calculando: la pantalla se repinta sola en cuanto termine
     if (!R || !R.zonas || !R.zonas.length){ cont.innerHTML='<p class="hLoad">Aún no hay zonas (falta el nivel del embalse o el mapa del fondo). Ponlo en 💧 y vuelve a abrir.</p>'; return; }
     cont.innerHTML = R.zonas.slice(0,3).map((z,i)=>zonaCard(R,z,i)).join(''); donde();
   }catch(e){ cont.innerHTML='<p class="hLoad">No se pudieron calcular las zonas ahora mismo. Prueba desde 🎯 en el mapa.</p>'; }
@@ -139,7 +144,7 @@ async function donde(){
 }
 // lo que se ve depende del nivel, la previsión y los sitios, que pueden llegar con la pantalla ya abierta: se repinta sin mover la vista
 const firma = ()=>{ const T=window.btTermo, D=window.btDebug2, w=store.get(STKEY+'wx2',null), S=D&&D.SITIOS?D.SITIOS():[];
-  return [typeof H!=='undefined'&&H!=null?H.toFixed(1):'-', T&&T.HOY?T.HOY.key:'-', S.slice(0,3).map(s=>s.ll.join()).join('|'), w?w._t||w._hecha:'-', typeof lastFix!=='undefined'&&lastFix?1:0].join('#'); };
+  return [typeof H!=='undefined'&&H!=null?H.toFixed(1):'-', T&&T.HOY?T.HOY.key:'-', S.slice(0,3).map(s=>s.ll.join()).join('|'), w?w._t||w._hecha:'-', typeof lastFix!=='undefined'&&lastFix?1:0, JSON.stringify([store.get(STKEY+'AguaMed',0),store.get(STKEY+'AguaClar',0)])].join('#'); };
 let ultima=''; setInterval(()=>{ if (!ov.classList.contains('on')) return; const f=firma(); if (f===ultima) return; ultima=f; const y=ov.scrollTop; try{ render(); }catch(e){} ov.scrollTop=y; }, 1500);
 
 window.btHome = {
